@@ -16,7 +16,7 @@ async function imageData(file:File,maxSide:number,maxLength:number){
  for(const q of [.86,.78,.7,.6,.5,.4]){const url=canvas.toDataURL('image/jpeg',q);if(url.length<=maxLength)return url;}
  throw new Error('Imagem grande demais mesmo após compressão.');
 }
-const emptyPlayer=():LeaguePlayer=>({id:'',name:'',nickname:'',country:'',photo:'',sex:'',hand:'',backhand:'',racket:'',strings:'',level:'',favouriteShot:'',favouritePlayer:'',since:'',notes:'',me:false});
+const emptyPlayer=():LeaguePlayer=>({id:'',name:'',nickname:'',country:'',photo:'',sex:'',hand:'',backhand:'',racket:'',strings:'',level:'',favouriteShot:'',favouritePlayer:'',since:'',notes:'',en:{favouriteShot:'',notes:''},me:false});
 const slug=(text:string)=>text.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
 export function LeagueManager({initial,today}:{initial:TennisLeague;today:string}){
@@ -53,7 +53,7 @@ export function LeagueManager({initial,today}:{initial:TennisLeague;today:string
  async function newSeason(){
   const latest=seasons[0];const next=latest?quarterOf(new Date(Date.parse(latest.end+'T12:00:00Z')+86400000).toISOString().slice(0,10)):quarterOf(today);
   const months=locale==='en-GB'?['January','February','March','April','May','June','July','August','September','October','November','December']:['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];const m=Number(next.start.slice(5,7))-1;
-  if(await save({...league,seasons:[...league.seasons,{id:next.id,name:`${months[m]}–${months[m+2]} ${next.start.slice(0,4)}`,league:latest?.league??'',division:latest?.division??'',start:next.start,end:next.end,players:latest?.players??[],matches:[],images:[],notes:''}]},'Temporada criada.'))setSeasonId(next.id);
+  if(await save({...league,seasons:[...league.seasons,{id:next.id,name:`${months[m]}–${months[m+2]} ${next.start.slice(0,4)}`,league:latest?.league??'',leagueEn:latest?.leagueEn??'',division:latest?.division??'',start:next.start,end:next.end,players:latest?.players??[],matches:[],images:[],notes:''}]},'Temporada criada.'))setSeasonId(next.id);
  }
  async function addResult(){
   if(!season)return;if(!result.home||!result.away){setMessage('Escolha os dois jogadores.');return;}
@@ -84,6 +84,7 @@ export function LeagueManager({initial,today}:{initial:TennisLeague;today:string
      <label>Início<input type="date" value={season.start} onChange={e=>updateSeason({start:e.target.value})}/></label>
      <label>Fim<input type="date" value={season.end} onChange={e=>updateSeason({end:e.target.value})}/></label>
      <label>Liga<input value={season.league} onChange={e=>updateSeason({league:e.target.value})}/></label>
+     <label>Liga (em inglês, página pública)<input value={season.leagueEn} onChange={e=>updateSeason({leagueEn:e.target.value})}/></label>
      <label>Observações<input value={season.notes} onChange={e=>updateSeason({notes:e.target.value})}/></label>
     </div>
     <fieldset className="lg-manage-roster"><legend>Jogadores nesta temporada ({season.players.length})</legend>{[...league.players].sort((a,b)=>a.name.localeCompare(b.name)).map(p=><label key={p.id}><input type="checkbox" checked={season.players.includes(p.id)} onChange={e=>updateSeason({players:e.target.checked?[...season.players,p.id]:season.players.filter(x=>x!==p.id)})}/>{p.name}</label>)}</fieldset>
@@ -123,9 +124,11 @@ export function LeagueManager({initial,today}:{initial:TennisLeague;today:string
      <label>Nível (NTRP, UTR…)<input value={editing.level} onChange={e=>setEditing({...editing,level:e.target.value})}/></label>
      <label>Joga desde<input value={editing.since} onChange={e=>setEditing({...editing,since:e.target.value})}/></label>
      <label>Golpe favorito<input value={editing.favouriteShot} onChange={e=>setEditing({...editing,favouriteShot:e.target.value})}/></label>
+     <label>Golpe favorito (em inglês)<input value={editing.en.favouriteShot} onChange={e=>setEditing({...editing,en:{...editing.en,favouriteShot:e.target.value}})}/></label>
      <label>Ídolo no tênis<input value={editing.favouritePlayer} onChange={e=>setEditing({...editing,favouritePlayer:e.target.value})}/></label>
     </div>
     <label>Observações<textarea value={editing.notes} onChange={e=>setEditing({...editing,notes:e.target.value})}/></label>
+    <label>Observações (em inglês, página pública)<textarea value={editing.en.notes} onChange={e=>setEditing({...editing,en:{...editing.en,notes:e.target.value}})}/></label>
     <label className="lg-check"><input type="checkbox" checked={editing.me} onChange={e=>setEditing({...editing,me:e.target.checked})}/>Este jogador sou eu</label>
     <div className="lg-manage-row">{editing.id&&<button className="text-link danger-link" disabled={busy} onClick={()=>removePlayer(editing.id)}><Trash2 size={15}/>Remover jogador</button>}<button className="button primary" disabled={busy} onClick={()=>savePlayer(editing)}>{busy?'Salvando…':'Salvar jogador'}</button></div>
    </div>

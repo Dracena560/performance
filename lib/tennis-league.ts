@@ -21,6 +21,8 @@ export const leaguePlayerSchema=z.object({
  favouritePlayer:z.string().max(80).default(''),
  since:z.string().max(20).default(''),
  notes:z.string().max(2000).default(''),
+ /** English versions of the free text, shown on the public page when it is in English (Portuguese is the fallback). */
+ en:z.object({favouriteShot:z.string().max(80).default(''),notes:z.string().max(2000).default('')}).default({}),
  me:z.boolean().default(false)
 });
 export const leagueMatchSchema=z.object({
@@ -39,6 +41,8 @@ export const leagueSeasonSchema=z.object({
  id:z.string().min(1).max(100),
  name:z.string().trim().min(1).max(120),
  league:z.string().max(160).default(''),
+ /** English version of `league`, for the public page in English. */
+ leagueEn:z.string().max(160).default(''),
  division:z.string().max(60).default(''),
  start:requiredDate,
  end:requiredDate,
@@ -136,8 +140,8 @@ export function initialTennisLeague():TennisLeague{
  const ids=players.map(p=>p.id);
  const matches=sheet.split(',').map(entry=>{const [pair,score]=entry.split(' ');const [h,a]=score.split('-').map(Number);return {id:`2026-q3-${idOf(pair[0])}-${idOf(pair[1])}`,home:idOf(pair[0]),away:idOf(pair[1]),homeSets:h,awaySets:a};});
  return tennisLeagueSchema.parse({title:'Singles Evening Box League',players,seasons:[
-  {id:'2026-q3',name:'Julho–Setembro 2026',league:'Singles Evening Box League (após 17h, inclusive fins de semana)',division:'Div 1',start:'2026-07-01',end:'2026-09-30',players:ids,matches,notes:'Importado da tabela em papel. Leituras incertas: Daniel × Tim anotado como “2-6” (registrado 2-0); Mike × Piyush com 2-1 riscado (registrado 2-0); Mike × Gilbert e Gilbert × Piyush riscados na linha do Gilbert.'},
-  {id:'2026-q4',name:'Outubro–Dezembro 2026',league:'Singles Evening Box League (após 17h, inclusive fins de semana)',division:'Div 1',start:'2026-10-01',end:'2026-12-31',players:ids,matches:[],notes:'Box inicial copiado da temporada anterior; ajuste os jogadores se a divisão mudou.'}
+  {id:'2026-q3',name:'Julho–Setembro 2026',league:'Singles Evening Box League (após 17h, inclusive fins de semana)',leagueEn:'Singles Evening Box League (after 5pm, including weekends)',division:'Div 1',start:'2026-07-01',end:'2026-09-30',players:ids,matches,notes:'Importado da tabela em papel. Leituras incertas: Daniel × Tim anotado como “2-6” (registrado 2-0); Mike × Piyush com 2-1 riscado (registrado 2-0); Mike × Gilbert e Gilbert × Piyush riscados na linha do Gilbert.'},
+  {id:'2026-q4',name:'Outubro–Dezembro 2026',league:'Singles Evening Box League (após 17h, inclusive fins de semana)',leagueEn:'Singles Evening Box League (after 5pm, including weekends)',division:'Div 1',start:'2026-10-01',end:'2026-12-31',players:ids,matches:[],notes:'Box inicial copiado da temporada anterior; ajuste os jogadores se a divisão mudou.'}
  ]});
 }
 export function readLeague(value:unknown):TennisLeague{if(value===undefined||value===null)return initialTennisLeague();const parsed=tennisLeagueSchema.safeParse(value);return parsed.success?parsed.data:initialTennisLeague();}

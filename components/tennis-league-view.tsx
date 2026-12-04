@@ -19,7 +19,10 @@ export function PlayerPhoto({player,size=40}:{player:LeaguePlayer|undefined;size
 
 /** Season page shared by the public link and the private league screen. */
 export function LeagueView({league,today,initialSeason,publicMode=false,manageHref}:{league:TennisLeague;today:string;initialSeason?:string|null;publicMode?:boolean;manageHref?:string}){
- const {t,locale}=useLang();const seasons=sortedSeasons(league);
+ const {t,locale,lang}=useLang();const seasons=sortedSeasons(league);
+ // Free text written in Portuguese has an optional English version; known values (sex) are translated.
+ const inLang=(pt:string,en?:string)=>lang==='en'&&en?.trim()?en:pt;
+ const sexLabel=(value:string)=>['Masculino','Feminino','Outro'].includes(value)?t(`sex.${value}` as never):value;
  const [seasonId,setSeasonId]=useState(()=>seasons.find(s=>s.id===initialSeason)?.id??(seasons.find(s=>s.start<=today&&s.end>=today)??seasons.find(s=>s.start<=today)??seasons[0])?.id);
  const [copied,setCopied]=useState(false),[allResults,setAllResults]=useState(false),[allPending,setAllPending]=useState(false);
  useEffect(()=>{if(!seasonId)return;const url=new URL(window.location.href);url.searchParams.set('season',seasonId);window.history.replaceState(null,'',url);},[seasonId]);
@@ -45,7 +48,7 @@ export function LeagueView({league,today,initialSeason,publicMode=false,manageHr
    <div className="lg-hero-main">
     <span className="lg-kicker">{t('league.eyebrow')} · {league.title}</span>
     <h1>{seasonLabel(season,locale)}</h1>
-    <p>{date(season.start,{day:'2-digit',month:'short'})} – {date(season.end)}{season.league?` · ${season.league}`:''}</p>
+    <p>{date(season.start,{day:'2-digit',month:'short'})} – {date(season.end)}{season.league?` · ${inLang(season.league,season.leagueEn)}`:''}</p>
    </div>
    <div className="lg-progress" aria-label={t('league.progress')}>
     <div><b>{t('league.matchesPlayed',{played:status.played,total:status.total})}</b><span>{status.state==='live'?t('league.daysLeft',{days:status.daysLeft}):status.state==='finished'?t('league.ended',{date:date(season.end)}):t('league.startsIn',{date:date(season.start)})}</span></div>
@@ -114,11 +117,11 @@ export function LeagueView({league,today,initialSeason,publicMode=false,manageHr
 
   <section className="lg-section" aria-labelledby="lg-players-title">
    <header className="wb-section-heading"><div><span className="eyebrow"><Users size={14}/> {season.players.length}</span><h2 id="lg-players-title">{t('league.players')}</h2></div></header>
-   <div className="lg-players">{table.map(r=>{const p=r.player;const facts:[string,string][]=([[t('league.country'),p.country?`${flag(p.country)} ${countryName(p.country,locale)}`:''],[t('league.hand'),p.hand?t(`hand.${p.hand}` as never):''],[t('league.backhand'),p.backhand?t(`backhand.${p.backhand}` as never):''],[t('league.racket'),p.racket],[t('league.strings'),p.strings],[t('league.level'),p.level],[t('league.favouriteShot'),p.favouriteShot],[t('league.favouritePlayer'),p.favouritePlayer],[t('league.since'),p.since],[t('league.sex'),p.sex]] as [string,string][]).filter(([,v])=>v);
+   <div className="lg-players">{table.map(r=>{const p=r.player;const facts:[string,string][]=([[t('league.country'),p.country?`${flag(p.country)} ${countryName(p.country,locale)}`:''],[t('league.hand'),p.hand?t(`hand.${p.hand}` as never):''],[t('league.backhand'),p.backhand?t(`backhand.${p.backhand}` as never):''],[t('league.racket'),p.racket],[t('league.strings'),p.strings],[t('league.level'),p.level],[t('league.favouriteShot'),inLang(p.favouriteShot,p.en?.favouriteShot)],[t('league.favouritePlayer'),p.favouritePlayer],[t('league.since'),p.since],[t('league.sex'),p.sex?sexLabel(p.sex):'']] as [string,string][]).filter(([,v])=>v);
     return <article key={p.id} className={`panel lg-player${p.me?' me':''}`}>
      <header><PlayerPhoto player={p} size={64}/><div><h3>{p.name}</h3>{p.nickname&&<small>“{p.nickname}”</small>}<span className="lg-player-record">#{r.position} · {r.won}{t('league.won')}–{r.lost}{t('league.lost')}</span></div></header>
      {facts.length>0&&<dl>{facts.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-     {p.notes&&<p className="field-help">{p.notes}</p>}
+     {p.notes&&<p className="field-help">{inLang(p.notes,p.en?.notes)}</p>}
     </article>;})}</div>
   </section>
 

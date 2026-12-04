@@ -10,7 +10,7 @@ import {tennisLeagueSchema,type LeaguePlayer,type TennisLeague} from '@/lib/tenn
 
 export type TennisClubView={profile:TennisProfile;matches:Appointment[];today:string;editProfile:()=>void;manageAgenda:()=>void;managePlayers:()=>void};
 type Mode='profile'|'agenda'|'players'|null;
-const newPlayer=():LeaguePlayer=>({id:crypto.randomUUID(),name:'',nickname:'',country:'',photo:'',sex:'',hand:'',backhand:'',racket:'',strings:'',level:'',favouriteShot:'',favouritePlayer:'',since:'',notes:'',me:false});
+const newPlayer=():LeaguePlayer=>({id:crypto.randomUUID(),name:'',nickname:'',country:'',photo:'',sex:'',hand:'',backhand:'',racket:'',strings:'',level:'',favouriteShot:'',favouritePlayer:'',since:'',notes:'',en:{favouriteShot:'',notes:''},me:false});
 const newAppointment=():Appointment=>({id:crypto.randomUUID(),date:localDate(),time:'',opponent:'',opponentId:'',partnerId:'',opponentIds:[],location:'',type:'Simples · Amistoso',notes:'',cancelled:false});
 
 export function TennisClub({initial,league,children}:{initial:TennisProfile;league:TennisLeague;children:(view:TennisClubView)=>ReactNode}){
