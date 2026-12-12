@@ -42,8 +42,9 @@ function monthDay(year:number,month:number,day:number){const last=new Date(Date.
 export function nextMonthlyDate(day:number,today:string){const year=Number(today.slice(0,4)),month=Number(today.slice(5,7))-1;const current=monthDay(year,month,day);return current>=today?current:monthDay(year,month+1,day);}
 function upcoming(date:string,today:string,monthly:boolean){if(!date||!dateValue.safeParse(date).success)return '';return date>=today||!monthly?date:nextMonthlyDate(Number(date.slice(8,10)),today);}
 export function nextCarPayment(financing:Record<string,any>|undefined,today:string){const paymentDay=Number(financing?.paymentDay);return upcoming(financing?.nextPayment??'',today,true)||(Number.isInteger(paymentDay)&&paymentDay>=1&&paymentDay<=31?nextMonthlyDate(paymentDay,today):'');}
-export function reminders(profile:Record<string,any>,today:string):Reminder[]{
- const rules=readSettings(profile.personal_settings).reminders;
+/** `windowDays` overrides the setting (the calendar feed looks a year ahead). */
+export function reminders(profile:Record<string,any>,today:string,windowDays?:number):Reminder[]{
+ const saved=readSettings(profile.personal_settings).reminders,rules={...saved,windowDays:windowDays??saved.windowDays};
  const all:Omit<Reminder,'days'|'level'|'group'>[]=[];const car=profile.personal_car??{},extra=car.extra??{},financing=extra.financing??{};
  const rows:unknown[]=Array.isArray(profile.personal_finance?.rows)?profile.personal_finance.rows:[];
  // A fixed expense that explicitly represents the car finance is the canonical

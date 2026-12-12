@@ -180,3 +180,22 @@ export async function backupRestoreChunk(table:string,rows:unknown[]){
  const session=await context();const userId=healthUserId()??session.user.id,db=healthUserId()?healthService():session.db;
  const {restoreRows}=await import('@/lib/backup');const result=await restoreRows(db,userId,table,rows);revalidatePath('/','layout');return result;
 }
+
+/** Hoje › Agenda: saves the public iCloud calendar link after checking it can be read. An empty link disconnects it. */
+export async function saveCalendarLink(input:unknown){
+ const {normalizeCalendarUrl,fetchCalendar}=await import('@/lib/calendar');const {readSettings}=await import('@/lib/settings');const {updateProfile}=await import('@/lib/profile-store');
+ const url=normalizeCalendarUrl(z.string().max(2000).parse(input));
+ if(url)try{await fetchCalendar(url,new Date(),new Date(Date.now()+86400000));}catch(error){throw new Error(`Não consegui ler esta agenda: ${(error as Error).message} Confira se ela está como Agenda pública no iCloud.`);}
+ const session=await context();const userId=healthUserId()??session.user.id,db=healthUserId()?healthService():session.db;
+ await updateProfile(db,userId,profile=>{const settings=readSettings(profile.personal_settings);return {...profile,personal_settings:{...settings,calendar:{...settings.calendar,icloudUrl:url}}};});
+ revalidatePath('/','layout');return true;
+}
+
+/** Hoje › Agenda do site: creates (or replaces) the secret address the iPhone subscribes to. */
+export async function createCalendarFeed(){
+ const {randomBytes}=await import('node:crypto');const {readSettings}=await import('@/lib/settings');const {updateProfile}=await import('@/lib/profile-store');
+ const token=randomBytes(24).toString('base64url');
+ const session=await context();const userId=healthUserId()??session.user.id,db=healthUserId()?healthService():session.db;
+ await updateProfile(db,userId,profile=>{const settings=readSettings(profile.personal_settings);return {...profile,personal_settings:{...settings,calendar:{...settings.calendar,feedToken:token}}};});
+ revalidatePath('/','layout');return token;
+}
