@@ -181,13 +181,21 @@ export async function backupRestoreChunk(table:string,rows:unknown[]){
  const {restoreRows}=await import('@/lib/backup');const result=await restoreRows(db,userId,table,rows);revalidatePath('/','layout');return result;
 }
 
-/** Hoje › Agenda: saves the public iCloud calendar link after checking it can be read. An empty link disconnects it. */
-export async function saveCalendarLink(input:unknown){
- const {normalizeCalendarUrl,fetchCalendar}=await import('@/lib/calendar');const {readSettings}=await import('@/lib/settings');const {updateProfile}=await import('@/lib/profile-store');
- const url=normalizeCalendarUrl(z.string().max(2000).parse(input));
- if(url)try{await fetchCalendar(url,new Date(),new Date(Date.now()+86400000));}catch(error){throw new Error(`Não consegui ler esta agenda: ${(error as Error).message} Confira se ela está como Agenda pública no iCloud.`);}
+/** Hoje › Agenda: adds a public iCloud calendar after checking it can be read (up to 10). */
+export async function addCalendarLink(input:unknown){
+ const {normalizeCalendarUrl,fetchCalendar}=await import('@/lib/calendar');const {readSettings,calendarLinks}=await import('@/lib/settings');const {updateProfile}=await import('@/lib/profile-store');
+ const url=normalizeCalendarUrl(z.string().max(2000).parse(input));if(!url)throw new Error('Cole o link da agenda pública.');
+ try{await fetchCalendar(url,new Date(),new Date(Date.now()+86400000));}catch(error){throw new Error(`Não consegui ler esta agenda: ${(error as Error).message} Confira se ela está como Agenda pública no iCloud.`);}
  const session=await context();const userId=healthUserId()??session.user.id,db=healthUserId()?healthService():session.db;
- await updateProfile(db,userId,profile=>{const settings=readSettings(profile.personal_settings);return {...profile,personal_settings:{...settings,calendar:{...settings.calendar,icloudUrl:url}}};});
+ await updateProfile(db,userId,profile=>{const settings=readSettings(profile.personal_settings);const links=calendarLinks(settings);if(links.includes(url))throw new Error('Esta agenda já está conectada.');if(links.length>=10)throw new Error('Limite de 10 agendas.');return {...profile,personal_settings:{...settings,calendar:{...settings.calendar,icloudUrl:'',icloudUrls:[...links,url]}}};});
+ revalidatePath('/','layout');return true;
+}
+
+/** Hoje › Agenda: disconnects one calendar, by its position in the list. */
+export async function removeCalendarLink(input:unknown){
+ const index=z.number().int().min(0).max(20).parse(input);const {readSettings,calendarLinks}=await import('@/lib/settings');const {updateProfile}=await import('@/lib/profile-store');
+ const session=await context();const userId=healthUserId()??session.user.id,db=healthUserId()?healthService():session.db;
+ await updateProfile(db,userId,profile=>{const settings=readSettings(profile.personal_settings);return {...profile,personal_settings:{...settings,calendar:{...settings.calendar,icloudUrl:'',icloudUrls:calendarLinks(settings).filter((_,i)=>i!==index)}}};});
  revalidatePath('/','layout');return true;
 }
 

@@ -2,13 +2,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowUpRight, CalendarDays, Car, Check, Copy, Link2, RefreshCw, Trophy, Wallet } from 'lucide-react';
-import { createCalendarFeed, saveCalendarLink } from '@/app/actions';
+import { addCalendarLink, createCalendarFeed, removeCalendarLink } from '@/app/actions';
 import type { CalendarEvent } from '@/lib/calendar';
 import type { HomeDashboardData } from '@/lib/home';
 import { flag } from '@/lib/tennis-league';
 import { AssistantBox } from './assistant-box';
 
-export type ICloudState={connected:boolean;events:CalendarEvent[];error:string;fetchedAt:string};
+export type ICloudState={connected:boolean;calendars:{name:string;error:string;count:number}[];events:(CalendarEvent&{calendar?:string})[];error:string;fetchedAt:string};
 const money=(value:number|null|undefined)=>value===null||value===undefined?'—':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'GBP'}).format(value);
 const dayLabel=(date:string,today:string)=>{const days=Math.round((Date.parse(date+'T12:00:00Z')-Date.parse(today+'T12:00:00Z'))/86400000);if(days===0)return 'Hoje';if(days===1)return 'Amanhã';const d=new Date(date+'T12:00:00Z');return days<7?d.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',timeZone:'UTC'}).replace('.',''):d.toLocaleDateString('pt-BR',{day:'numeric',month:'short',year:date.slice(0,4)===today.slice(0,4)?undefined:'numeric',timeZone:'UTC'}).replace('.','');};
 /** Date block of a row: weekday this week, month further ahead (with the year when it is another year). */
@@ -35,20 +35,25 @@ function Ring({days,label,date,detail}:{days:number|null;label:string;date:strin
 function ICloudCard({state,today,demo}:{state:ICloudState;today:string;demo:boolean}){
  const router=useRouter();
  const [editing,setEditing]=useState(!state.connected),[url,setUrl]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const save=async(value:string)=>{setBusy(true);setError('');try{if(demo)throw new Error('Na demonstração a agenda fica desligada.');await saveCalendarLink(value);setEditing(false);setUrl('');router.refresh();}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
+ const run=async(action:()=>Promise<unknown>,close:boolean)=>{setBusy(true);setError('');try{if(demo)throw new Error('Na demonstração a agenda fica desligada.');await action();setUrl('');if(close)setEditing(false);router.refresh();}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
  const fetched=state.fetchedAt?new Date(state.fetchedAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'}):'';
+ const many=state.calendars.length>1,failed=state.calendars.filter(c=>c.error);
  return <section className="panel home-card home-cal" style={{['--home-tint' as string]:'var(--sys-indigo)'}} aria-labelledby="home-icloud">
-  <div className="home-card-head"><h2 id="home-icloud"><CalendarDays size={18}/>Agenda · iCloud</h2>{state.connected&&!editing&&<div className="home-head-actions">{fetched&&<span className="home-sync" title="Atualiza a cada 15 minutos"><RefreshCw size={12}/>{fetched}</span>}<button className="text-link" onClick={()=>setEditing(true)}>Alterar</button></div>}</div>
+  <div className="home-card-head"><h2 id="home-icloud"><CalendarDays size={18}/>{many?`Agendas · iCloud · ${state.calendars.length}`:'Agenda · iCloud'}</h2>{state.connected&&<div className="home-head-actions">{!editing&&fetched&&<span className="home-sync" title="Atualiza a cada 15 minutos"><RefreshCw size={12}/>{fetched}</span>}<button className="text-link" onClick={()=>{setEditing(v=>!v);setError('');}}>{editing?'Voltar':'Gerenciar'}</button></div>}</div>
   {state.connected&&!editing&&<>
-   {state.error?<p className="error">Não consegui ler a agenda agora: {state.error}</p>:state.events.length?<ScrollList count={state.events.length}>{state.events.map(event=><Row key={event.id} date={event.date} today={today} title={event.title} detail={[event.time||'Dia todo',event.location].filter(Boolean).join(' · ')} kind="icloud"/>)}</ScrollList>:<p className="field-help home-empty">Nada nos próximos 7 dias.</p>}
+   {state.error?<p className="error">Não consegui ler a agenda agora: {state.error}</p>:state.events.length?<ScrollList count={state.events.length}>{state.events.map(event=><Row key={event.id} date={event.date} today={today} title={event.title} detail={[event.time||'Dia todo',many?event.calendar:'',event.location].filter(Boolean).join(' · ')} kind="icloud"/>)}</ScrollList>:<p className="field-help home-empty">Nada nos próximos 7 dias.</p>}
+   {!state.error&&failed.length>0&&<p className="home-more">Sem acesso agora: {failed.map(c=>c.name).join(', ')}</p>}
   </>}
-  {editing&&<form className="home-connect" onSubmit={e=>{e.preventDefault();save(url);}}>
-   <ol className="field-help"><li>No Mac, abra Calendário, clique com o botão direito na agenda › <b>Compartilhar agenda…</b> e marque <b>Agenda pública</b>. No iPhone: Calendário › Agendas › ⓘ › <b>Agenda pública</b>.</li><li>Copie o link (começa com <code>webcal://</code>) e cole aqui.</li></ol>
-   <input type="url" inputMode="url" placeholder="webcal://p…-caldav.icloud.com/published/2/…" value={url} onChange={e=>setUrl(e.target.value)} aria-label="Link da agenda pública do iCloud" required/>
-   <p className="field-help">O site só lê a agenda. Quem tiver este link também consegue vê-la, então não o compartilhe.</p>
-   <div className="home-actions"><button className="button primary small" disabled={busy||!url.trim()}><Link2 size={14}/>{busy?'Conectando…':'Conectar'}</button>{state.connected&&<button type="button" className="button secondary small" onClick={()=>setEditing(false)}>Cancelar</button>}{state.connected&&<button type="button" className="text-link danger" disabled={busy} onClick={()=>save('')}>Desconectar</button>}</div>
+  {editing&&<div className="home-connect">
+   {state.calendars.length>0&&<ul className="home-list home-calendars">{state.calendars.map((c,i)=><li key={i} className="home-row"><span className="home-grow"><b>{c.name}</b><small>{c.error?`Sem acesso: ${c.error}`:`${c.count} ${c.count===1?'evento':'eventos'} nos próximos 7 dias`}</small></span><button type="button" className="text-link danger" disabled={busy} onClick={()=>{if(confirm(`Desconectar ${c.name}?`))run(()=>removeCalendarLink(i),false);}}>Remover</button></li>)}</ul>}
+   <form className="home-add" onSubmit={e=>{e.preventDefault();run(()=>addCalendarLink(url),true);}}>
+    <ol className="field-help"><li>No Mac: Calendário › botão direito na agenda › <b>Compartilhar agenda…</b> › marque <b>Agenda pública</b>. No iPhone: Calendário › Agendas › ⓘ › <b>Agenda pública</b>.</li><li>Copie o link (<code>webcal://…</code>) e cole aqui. Repita para cada agenda.</li></ol>
+    <input type="url" inputMode="url" placeholder="webcal://p…-caldav.icloud.com/published/2/…" value={url} onChange={e=>setUrl(e.target.value)} aria-label="Link da agenda pública do iCloud" required/>
+    <div className="home-actions"><button className="button primary small" disabled={busy||!url.trim()}><Link2 size={14}/>{busy?'Conectando…':state.connected?'Adicionar agenda':'Conectar'}</button></div>
+    <p className="field-help">O site só lê as agendas. Quem tiver um destes links consegue ver aquela agenda, então não os compartilhe.</p>
+   </form>
    {error&&<p className="error" role="alert">{error}</p>}
-  </form>}
+  </div>}
  </section>;
 }
 

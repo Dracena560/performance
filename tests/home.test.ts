@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCalendar,normalizeCalendarUrl,parseCalendar } from '../lib/calendar';
 import { feedItems,homeDashboard,siteAgenda } from '../lib/home';
+import { calendarLinks,readSettings } from '../lib/settings';
+import { calendarName } from '../lib/calendar';
 import { initialTennisLeague } from '../lib/tennis-league';
 import { initialFinance } from '../lib/personal';
 
@@ -118,4 +120,11 @@ test('the Hoje dashboard gathers money, tennis and car from the profile',()=>{
  assert.ok(siteAgenda(profile,'2026-12-12').some(item=>item.group==='Gastos fixos'));
  assert.ok(feedItems(profile,'2026-12-12').some(item=>item.title==='Passaporte'&&item.date==='2028-04-23')===false,'deadlines more than a year away stay out');
  assert.ok(feedItems(profile,'2026-12-12').some(item=>item.title==='Fim da temporada da liga'&&item.date==='2026-12-31'));
+});
+
+test('several calendars can be connected; the old single link still counts',()=>{
+ const settings=readSettings({calendar:{icloudUrl:'https://a.icloud.com/1',icloudUrls:['https://b.icloud.com/2','https://a.icloud.com/1']}});
+ assert.deepEqual(calendarLinks(settings),['https://b.icloud.com/2','https://a.icloud.com/1']);
+ assert.deepEqual(calendarLinks(readSettings(undefined)),[]);
+ assert.equal(calendarName('BEGIN:VCALENDAR\r\nX-WR-CALNAME:Trabalho\\, casa\r\nEND:VCALENDAR'),'Trabalho, casa');
 });

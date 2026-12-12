@@ -46,12 +46,15 @@ export function parseCalendar(text:string,from:Date,to:Date,limit=200):CalendarE
  return out.sort((a,b)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title)).slice(0,limit);
 }
 
+/** Name the calendar app gave the calendar (X-WR-CALNAME), if any. */
+export function calendarName(text:string){const match=text.match(/^X-WR-CALNAME:(.*)$/m);return match?match[1].trim().replace(/\\([,;\\])/g,'$1'):'';}
+
 /** Downloads the public calendar; Next caches it for 15 minutes. */
 export async function fetchCalendar(url:string,from:Date,to:Date){
  const response=await fetch(url,{next:{revalidate:900},headers:{accept:'text/calendar'},signal:AbortSignal.timeout(8000)});
  if(!response.ok)throw new Error(`A agenda respondeu ${response.status}.`);
  const text=await response.text();if(!text.includes('BEGIN:VCALENDAR'))throw new Error('O link não é de uma agenda (.ics).');
- return parseCalendar(text,from,to);
+ return {name:calendarName(text),events:parseCalendar(text,from,to)};
 }
 
 /** Item for the calendar the site publishes: all-day when there is no time (London). */
