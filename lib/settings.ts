@@ -108,5 +108,3 @@ export function scoreMap(s:Settings){
 export const routineItems=(s:Settings)=>Object.fromEntries(s.routines.map(r=>[r.name,r.items]));
 export const takingSupplements=(s:Settings)=>[...new Set(s.routines.flatMap(r=>r.items))];
 
-/** Every connected public calendar (icloudUrl is the first, single-link version). */
-export const calendarLinks=(s:Settings)=>[...new Set([...s.calendar.icloudUrls,s.calendar.icloudUrl].filter(Boolean))];

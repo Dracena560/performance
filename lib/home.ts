@@ -2,7 +2,7 @@ import { financePlan,parseMoney } from './credit-card';
 import { datesSchema,nextCarPayment,reminders } from './life';
 import { tennisProfileSchema } from './tennis-club';
 import { currentSeason,readLeague,seasonStatus,standings } from './tennis-league';
-import type { FeedItem } from './calendar';
+import { occurrences,readCalendar,type CalendarEntry } from './calendar';
 
 const day=(date:string)=>Date.parse(date+'T12:00:00Z');
 export const daysUntil=(today:string,date:string)=>Math.round((day(date)-day(today))/86400000);
@@ -22,9 +22,25 @@ export function siteAgenda(profile:Record<string,any>,today:string):(AgendaItem&
  return items.sort((a,b)=>a.date.localeCompare(b.date)||(a.time||'99').localeCompare(b.time||'99')||a.title.localeCompare(b.title,'pt-BR'));
 }
 
-/** What the published calendar (.ics) carries. */
-export function feedItems(profile:Record<string,any>,today:string):FeedItem[]{
- return siteAgenda(profile,today).map(item=>({id:item.id+'-'+item.date,title:item.title,date:item.date,time:item.time||undefined,minutes:item.minutes,location:item.location,description:item.detail}));
+const plusDays=(date:string,days:number)=>{const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);};
+/** Dates the site schedules by itself (tennis, league, car, documents), written as calendar events. Bills stay in Contas. */
+export function siteEntries(profile:Record<string,any>,today:string):CalendarEntry[]{
+ return siteAgenda(profile,today).filter(item=>!['Contas','Gastos fixos','Cartão de crédito'].includes(item.group)&&item.id!=='car-payment').map(item=>{
+  const time=/^\d{2}:\d{2}$/.test(item.time)?item.time:'';let end='';
+  if(time){const total=Number(time.slice(0,2))*60+Number(time.slice(3))+(item.minutes??60),next=Math.floor(total/1440),t=total%1440;end=`${plusDays(item.date,next)}T${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;}
+  return {uid:`site-${item.id}-${item.date}`.replace(/[^\w.-]/g,'-'),title:item.title,start:time?`${item.date}T${time}`:item.date,end,allDay:!time,location:item.location??'',notes:item.detail,url:'',calendar:`Site · ${item.group}`,rrule:'',exdates:[],alarms:[],status:'CONFIRMED',updatedAt:''};
+ });
+}
+/** What the published .ics carries: the calendar plus the site's own dates. */
+export function feedEntries(profile:Record<string,any>,today:string):CalendarEntry[]{return [...readCalendar(profile.personal_calendar).events,...siteEntries(profile,today)];}
+
+export type AgendaRow={id:string;title:string;date:string;time:string;endTime:string;allDay:boolean;location:string;calendar:string;site:boolean};
+/** The one agenda of the Hoje card: calendar events and site dates, from today on. */
+export function calendarAgenda(profile:Record<string,any>,today:string,days=365):AgendaRow[]{
+ const from=new Date(Date.parse(today+'T00:00:00Z')-3600000),to=new Date(Date.parse(plusDays(today,days)+'T23:59:00Z'));
+ const own=occurrences(readCalendar(profile.personal_calendar).events,from,to,300).filter(o=>o.date>=today).map(o=>({id:o.id,title:o.title,date:o.date,time:o.time,endTime:o.endTime,allDay:o.allDay,location:o.location,calendar:o.calendar,site:false}));
+ const site=siteEntries(profile,today).filter(e=>e.start.slice(0,10)>=today&&e.start.slice(0,10)<=plusDays(today,days)).map(e=>({id:e.uid,title:e.title,date:e.start.slice(0,10),time:e.allDay?'':e.start.slice(11),endTime:e.allDay?'':e.end.slice(11),allDay:e.allDay,location:e.location,calendar:e.calendar,site:true}));
+ return [...own,...site].sort((a,b)=>a.date.localeCompare(b.date)||(a.time||'').localeCompare(b.time||'')||a.title.localeCompare(b.title,'pt-BR'));
 }
 
 /** Everything the Hoje dashboard shows, computed from the stored profile. */
@@ -65,8 +81,7 @@ export function homeDashboard(profile:Record<string,any>,today:string){
   finance:{needed:finance.ter_na_conta_10_dias,payNow:finance.pagar_no_cartao_agora,debits:finance.debitos_10_dias,card:finance.cartao,surplus:finance.mensal.receita-finance.mensal.fixos-finance.mensal.variaveis,paidOff:finance.cartao_quitado_em,reserveYear:finance.previsao_12_meses.at(-1)??null,checking:finance.saldo_conta_corrente,checkingDate:finance.saldo_conta_data},
   tennis:season&&status?{season:{id:season.id,name:season.name,division:season.division,end:season.end},status:{played:status.played,total:status.total,percent:status.percent,daysLeft:status.daysLeft,state:status.state},me:mine?{position:mine.position,points:mine.points,won:mine.won,lost:mine.lost,setsWon:mine.setsWon,setsLost:mine.setsLost}:null,table:table.slice(0,5).map(r=>({id:r.player.id,name:r.player.name,country:r.player.country,played:r.played,points:r.points,me:r.player.me})),pendingWith,results,nextGames}:{season:null,status:null,me:null,table:[],pendingWith:[],results:[],nextGames},
   car:{model:String(car.model??''),registration:String(car.registration??''),checks,financing:term?{paid,term,next:nextCarPayment(financing,today),instalment}:null,maintenance:maintenance?{title:String(maintenance.title),date:String(maintenance.date),km:String(maintenance.km??'')}:null,mileage:typeof car.km==='number'?car.km:null,parking},
-  // The site agenda card leaves out what the Contas card already shows.
-  agenda:agenda.filter(item=>!['Contas','Gastos fixos','Cartão de crédito'].includes(item.group)&&item.id!=='car-payment').slice(0,12),
+  agenda:calendarAgenda(profile,today).slice(0,40),
  };
 }
 export type HomeDashboardData=ReturnType<typeof homeDashboard>;

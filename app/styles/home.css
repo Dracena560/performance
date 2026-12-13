@@ -105,3 +105,5 @@
 .home-car-rows .home-grow>b,.home-car-rows .home-grow>small{white-space:normal}
 .home-add{display:grid;gap:var(--s-3)}
 .home-calendars{margin-bottom:var(--s-3)}
+
+.home-stack-inner.single{grid-template-rows:1fr}

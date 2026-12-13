@@ -1,14 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowUpRight, CalendarDays, Car, Check, Copy, Link2, RefreshCw, Trophy, Wallet } from 'lucide-react';
-import { addCalendarLink, createCalendarFeed, removeCalendarLink } from '@/app/actions';
-import type { CalendarEvent } from '@/lib/calendar';
+import { ArrowUpRight, CalendarDays, Car, Check, Copy, Link2, Trophy, Wallet } from 'lucide-react';
+import { createCalendarFeed } from '@/app/actions';
 import type { HomeDashboardData } from '@/lib/home';
 import { flag } from '@/lib/tennis-league';
 import { AssistantBox } from './assistant-box';
 
-export type ICloudState={connected:boolean;calendars:{name:string;error:string;count:number}[];events:(CalendarEvent&{calendar?:string})[];error:string;fetchedAt:string};
 const money=(value:number|null|undefined)=>value===null||value===undefined?'—':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'GBP'}).format(value);
 const dayLabel=(date:string,today:string)=>{const days=Math.round((Date.parse(date+'T12:00:00Z')-Date.parse(today+'T12:00:00Z'))/86400000);if(days===0)return 'Hoje';if(days===1)return 'Amanhã';const d=new Date(date+'T12:00:00Z');return days<7?d.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',timeZone:'UTC'}).replace('.',''):d.toLocaleDateString('pt-BR',{day:'numeric',month:'short',year:date.slice(0,4)===today.slice(0,4)?undefined:'numeric',timeZone:'UTC'}).replace('.','');};
 /** Date block of a row: weekday this week, month further ahead (with the year when it is another year). */
@@ -32,50 +30,28 @@ function Ring({days,label,date,detail}:{days:number|null;label:string;date:strin
  return <div className="home-ring-item"><div className="home-ring" style={{['--ring' as string]:tone,['--p' as string]:`${percent}%`}}><span>{days===null?'?':days<0?'Vencido':`${days}d`}</span></div><strong>{label}</strong><small>{date?fullDate(date):'não cadastrado'}{detail?` · ${detail}`:''}</small></div>;
 }
 
-function ICloudCard({state,today,demo}:{state:ICloudState;today:string;demo:boolean}){
- const router=useRouter();
- const [editing,setEditing]=useState(!state.connected),[url,setUrl]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const run=async(action:()=>Promise<unknown>,close:boolean)=>{setBusy(true);setError('');try{if(demo)throw new Error('Na demonstração a agenda fica desligada.');await action();setUrl('');if(close)setEditing(false);router.refresh();}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
- const fetched=state.fetchedAt?new Date(state.fetchedAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'}):'';
- const many=state.calendars.length>1,failed=state.calendars.filter(c=>c.error);
- return <section className="panel home-card home-cal" style={{['--home-tint' as string]:'var(--sys-indigo)'}} aria-labelledby="home-icloud">
-  <div className="home-card-head"><h2 id="home-icloud"><CalendarDays size={18}/>{many?`Agendas · iCloud · ${state.calendars.length}`:'Agenda · iCloud'}</h2>{state.connected&&<div className="home-head-actions">{!editing&&fetched&&<span className="home-sync" title="Atualiza a cada 15 minutos"><RefreshCw size={12}/>{fetched}</span>}<button className="text-link" onClick={()=>{setEditing(v=>!v);setError('');}}>{editing?'Voltar':'Gerenciar'}</button></div>}</div>
-  {state.connected&&!editing&&<>
-   {state.error?<p className="error">Não consegui ler a agenda agora: {state.error}</p>:state.events.length?<ScrollList count={state.events.length}>{state.events.map(event=><Row key={event.id} date={event.date} today={today} title={event.title} detail={[event.time||'Dia todo',many?event.calendar:'',event.location].filter(Boolean).join(' · ')} kind="icloud"/>)}</ScrollList>:<p className="field-help home-empty">Nada nos próximos 7 dias.</p>}
-   {!state.error&&failed.length>0&&<p className="home-more">Sem acesso agora: {failed.map(c=>c.name).join(', ')}</p>}
-  </>}
-  {editing&&<div className="home-connect">
-   {state.calendars.length>0&&<ul className="home-list home-calendars">{state.calendars.map((c,i)=><li key={i} className="home-row"><span className="home-grow"><b>{c.name}</b><small>{c.error?`Sem acesso: ${c.error}`:`${c.count} ${c.count===1?'evento':'eventos'} nos próximos 7 dias`}</small></span><button type="button" className="text-link danger" disabled={busy} onClick={()=>{if(confirm(`Desconectar ${c.name}?`))run(()=>removeCalendarLink(i),false);}}>Remover</button></li>)}</ul>}
-   <form className="home-add" onSubmit={e=>{e.preventDefault();run(()=>addCalendarLink(url),true);}}>
-    <ol className="field-help"><li>No Mac: Calendário › botão direito na agenda › <b>Compartilhar agenda…</b> › marque <b>Agenda pública</b>. No iPhone: Calendário › Agendas › ⓘ › <b>Agenda pública</b>.</li><li>Copie o link (<code>webcal://…</code>) e cole aqui. Repita para cada agenda.</li></ol>
-    <input type="url" inputMode="url" placeholder="webcal://p…-caldav.icloud.com/published/2/…" value={url} onChange={e=>setUrl(e.target.value)} aria-label="Link da agenda pública do iCloud" required/>
-    <div className="home-actions"><button className="button primary small" disabled={busy||!url.trim()}><Link2 size={14}/>{busy?'Conectando…':state.connected?'Adicionar agenda':'Conectar'}</button></div>
-    <p className="field-help">O site só lê as agendas. Quem tiver um destes links consegue ver aquela agenda, então não os compartilhe.</p>
-   </form>
-   {error&&<p className="error" role="alert">{error}</p>}
-  </div>}
- </section>;
-}
-
-function SiteAgendaCard({data,feedToken,demo}:{data:HomeDashboardData;feedToken:string;demo:boolean}){
+const siteKind=(calendar:string)=>/tênis/i.test(calendar)?'tenis':/carro/i.test(calendar)?'carro':'documento';
+/** The one calendar: events the Muse AI keeps in step with Apple Calendar, plus the dates the site knows. */
+function AgendaCard({data,feedToken,demo}:{data:HomeDashboardData;feedToken:string;demo:boolean}){
  const router=useRouter();
  const [token,setToken]=useState(feedToken),[origin,setOrigin]=useState(''),[copied,setCopied]=useState(false),[error,setError]=useState(''),[sharing,setSharing]=useState(false);
  useEffect(()=>setOrigin(window.location.origin),[]);
  const feed=token&&origin?`${origin}/api/agenda/${token}.ics`:'';
  const create=async()=>{setError('');try{if(demo)throw new Error('Na demonstração o link fica desligado.');if(token&&!confirm('Criar um link novo? O link antigo para de funcionar e será preciso assinar de novo no iPhone.'))return;setToken(await createCalendarFeed());router.refresh();}catch(e){setError((e as Error).message);}};
  const copy=async()=>{await navigator.clipboard.writeText(feed);setCopied(true);setTimeout(()=>setCopied(false),1800);};
- return <section className="panel home-card home-cal" style={{['--home-tint' as string]:'var(--accent)'}} aria-labelledby="home-site-agenda">
-  <div className="home-card-head"><h2 id="home-site-agenda"><CalendarDays size={18}/>Agenda do site</h2><div className="home-head-actions"><button type="button" className="text-link" aria-expanded={sharing} onClick={()=>setSharing(v=>!v)}>{sharing?'Voltar':'No iPhone'}</button><a className="text-link" href="/minhas-informacoes">Datas</a></div></div>
+ const rows=data.agenda;
+ return <section className="panel home-card home-cal" style={{['--home-tint' as string]:'var(--sys-indigo)'}} aria-labelledby="home-agenda">
+  <div className="home-card-head"><h2 id="home-agenda"><CalendarDays size={18}/>Agenda</h2><div className="home-head-actions"><button type="button" className="text-link" aria-expanded={sharing} onClick={()=>setSharing(v=>!v)}>{sharing?'Voltar':'No iPhone'}</button></div></div>
   {sharing?<div className="home-feed">
-   {feed?<><span>Assine esta agenda no Calendário do iPhone/Mac. MOT, contas, cartão, tênis e documentos aparecem lá e se atualizam sozinhos.</span><div className="home-actions"><a className="button primary small" href={feed.replace(/^https?:/,'webcal:')}>Assinar</a><button type="button" className="button secondary small" onClick={copy}>{copied?<Check size={14}/>:<Copy size={14}/>}{copied?'Copiado':'Copiar link'}</button><button type="button" className="text-link" onClick={create}>Gerar novo link</button></div></>
-   :<><span>Crie um link secreto e assine no Calendário do iPhone/Mac. MOT, contas, cartão, tênis e documentos aparecem lá e se atualizam sozinhos.</span><button type="button" className="button primary small" onClick={create}><Link2 size={14}/>Criar link da agenda</button></>}
+   {feed?<><span>Assine esta agenda no Calendário do iPhone/Mac para ver nele tudo o que está aqui. Ela se atualiza sozinha.</span><div className="home-actions"><a className="button primary small" href={feed.replace(/^https?:/,'webcal:')}>Assinar</a><button type="button" className="button secondary small" onClick={copy}>{copied?<Check size={14}/>:<Copy size={14}/>}{copied?'Copiado':'Copiar link'}</button><button type="button" className="text-link" onClick={create}>Gerar novo link</button></div></>
+   :<><span>Crie um link secreto e assine no Calendário do iPhone/Mac para ver nele tudo o que está aqui.</span><button type="button" className="button primary small" onClick={create}><Link2 size={14}/>Criar link da agenda</button></>}
    {error&&<p className="error" role="alert">{error}</p>}
-  </div>:data.agenda.length?<ScrollList count={data.agenda.length}>{data.agenda.map(item=><Row key={item.id} date={item.date} today={data.today} title={item.title} detail={[item.time,item.detail].filter(Boolean).join(' · ')} kind={item.kind}/>)}</ScrollList>:<p className="field-help home-empty">Nenhuma data cadastrada.</p>}
+  </div>:rows.length?<ScrollList count={rows.length}>{rows.map(item=><Row key={item.id} date={item.date} today={data.today} title={item.title} detail={[item.allDay?'Dia todo':item.endTime?`${item.time}–${item.endTime}`:item.time,item.location,item.calendar].filter(Boolean).join(' · ')} kind={item.site?siteKind(item.calendar):'icloud'}/>)}</ScrollList>:<p className="field-help home-empty">Nada marcado. Peça ao Muse AI para atualizar a agenda.</p>}
  </section>;
 }
 
-/** Hoje: contas and both calendars on top, a full tennis section, then the car. */
-export function HomeDashboard({data,icloud,feedToken,name,greeting,demo=false}:{data:HomeDashboardData;icloud:ICloudState;feedToken:string;name:string;greeting:string;demo?:boolean}){
+/** Hoje: contas and the agenda on top, a full tennis section, then the car. */
+export function HomeDashboard({data,feedToken,name,greeting,demo=false}:{data:HomeDashboardData;feedToken:string;name:string;greeting:string;demo?:boolean}){
  const {finance,tennis,car}=data;
  const card=finance.card;
  return <div className="home-dashboard">
@@ -92,7 +68,7 @@ export function HomeDashboard({data,icloud,feedToken,name,greeting,demo=false}:{
     </ScrollList>
     <p className="home-foot">Sobra no mês: <b>{money(finance.surplus)}</b>{finance.reserveYear?<> · reserva em {finance.reserveYear.label}: <b>{money(finance.reserveYear.reserve)}</b></>:null}</p>
    </section>
-   <div className="home-stack"><div className="home-stack-inner"><ICloudCard state={icloud} today={data.today} demo={demo}/><SiteAgendaCard data={data} feedToken={feedToken} demo={demo}/></div></div>
+   <div className="home-stack"><div className="home-stack-inner single"><AgendaCard data={data} feedToken={feedToken} demo={demo}/></div></div>
   </div>
 
   <div className="home-section-title"><h2><Trophy size={20}/>Tênis</h2><a className="text-link" href="/tenis">Abrir Tênis <ArrowUpRight size={14}/></a></div>

@@ -1,9 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCalendar,normalizeCalendarUrl,parseCalendar } from '../lib/calendar';
-import { feedItems,homeDashboard,siteAgenda } from '../lib/home';
-import { calendarLinks,readSettings } from '../lib/settings';
-import { calendarName } from '../lib/calendar';
+import { buildCalendar,normalizeEntry,occurrences,parseCalendar,readCalendar,upsertEvents } from '../lib/calendar';
+import { feedEntries,homeDashboard,siteAgenda } from '../lib/home';
 import { initialTennisLeague } from '../lib/tennis-league';
 import { initialFinance } from '../lib/personal';
 
@@ -82,16 +80,8 @@ test('the iCloud calendar lists occurrences in London time, with repeats, except
  assert.equal(events[2].allDay,true);
 });
 
-test('only public calendar links from calendar providers are accepted',()=>{
- assert.equal(normalizeCalendarUrl('webcal://p123-caldav.icloud.com/published/2/abc'),'https://p123-caldav.icloud.com/published/2/abc');
- assert.equal(normalizeCalendarUrl('  '),'');
- assert.throws(()=>normalizeCalendarUrl('https://example.com/cal.ics'),/iCloud/);
- assert.throws(()=>normalizeCalendarUrl('http://169.254.169.254/latest'),/iCloud/);
- assert.throws(()=>normalizeCalendarUrl('não é link'),/link completo/);
-});
-
 test('the site calendar is a valid .ics that reads back the same dates',()=>{
- const text=buildCalendar('Teste',[{id:'mot',title:'MOT; Eclipse, renovar',date:'2027-09-01'},{id:'game',title:'Tênis vs Ash',date:'2026-12-16',time:'19:00',minutes:90,location:'Court 6'}]);
+ const text=buildCalendar('Teste',[normalizeEntry({uid:'mot',title:'MOT; Eclipse, renovar',start:'2027-09-01'}),normalizeEntry({uid:'game',title:'Tênis vs Ash',start:'2026-12-16T19:00',end:'2026-12-16T20:30',location:'Court 6'})]);
  assert.match(text,/^BEGIN:VCALENDAR\r\n/);assert.match(text,/SUMMARY:MOT\\; Eclipse\\, renovar/);
  const back=parseCalendar(text,new Date('2026-12-01T00:00:00Z'),new Date('2027-12-01T00:00:00Z'));
  assert.deepEqual(back.map(e=>[e.date,e.time,e.title]),[['2026-12-16','19:00','Tênis vs Ash'],['2027-09-01','','MOT; Eclipse, renovar']]);
@@ -116,15 +106,29 @@ test('the Hoje dashboard gathers money, tennis and car from the profile',()=>{
  assert.ok(data.finance.debits.every(d=>d.date>='2026-12-12'&&d.date<='2026-12-22'));
  // The site agenda card skips bills (they are in Contas); the feed keeps everything.
  assert.ok(data.agenda.some(item=>item.title==='MOT Eclipse'));
- assert.ok(!data.agenda.some(item=>item.group==='Gastos fixos'));
+ assert.ok(!data.agenda.some(item=>/Gastos fixos|Contas/.test(item.calendar)));
  assert.ok(siteAgenda(profile,'2026-12-12').some(item=>item.group==='Gastos fixos'));
- assert.ok(feedItems(profile,'2026-12-12').some(item=>item.title==='Passaporte'&&item.date==='2028-04-23')===false,'deadlines more than a year away stay out');
- assert.ok(feedItems(profile,'2026-12-12').some(item=>item.title==='Fim da temporada da liga'&&item.date==='2026-12-31'));
+ assert.ok(feedEntries(profile,'2026-12-12').some(item=>item.title==='Passaporte')===false,'deadlines more than a year away stay out');
+ assert.ok(feedEntries(profile,'2026-12-12').some(item=>item.title==='Fim da temporada da liga'&&item.start==='2026-12-31'&&item.allDay));
+ const game=data.agenda.find(item=>item.title.includes('Ash'))!;assert.equal(game.time,'19:00');assert.equal(game.endTime,'20:00');
 });
 
-test('several calendars can be connected; the old single link still counts',()=>{
- const settings=readSettings({calendar:{icloudUrl:'https://a.icloud.com/1',icloudUrls:['https://b.icloud.com/2','https://a.icloud.com/1']}});
- assert.deepEqual(calendarLinks(settings),['https://b.icloud.com/2','https://a.icloud.com/1']);
- assert.deepEqual(calendarLinks(readSettings(undefined)),[]);
- assert.equal(calendarName('BEGIN:VCALENDAR\r\nX-WR-CALNAME:Trabalho\\, casa\r\nEND:VCALENDAR'),'Trabalho, casa');
+test('the site calendar keeps Apple-style events, merges by uid and expands repeats in London time',()=>{
+ const now=new Date('2026-12-13T10:00:00Z');
+ let {calendar,created}=upsertEvents(readCalendar(undefined),[
+  {uid:'ABC-123',title:'Dentista',start:'2027-03-30T09:00',end:'2027-03-30T09:45',calendar:'Casa',alarms:[30]},
+  {uid:'W-1',title:'Inglês',start:'2026-12-14T18:00',end:'2026-12-14T19:00',rrule:'RRULE:FREQ=WEEKLY;COUNT=3',exdates:['2026-12-21T18:00']},
+  {uid:'F-1',title:'Férias',start:'2026-12-24',end:'2026-12-26',allDay:true},
+ ],now);
+ assert.deepEqual(created,['ABC-123','W-1','F-1']);assert.equal(calendar.events[1].rrule,'FREQ=WEEKLY;COUNT=3');assert.equal(calendar.events[0].updatedAt,now.toISOString());
+ const again=upsertEvents(calendar,[{uid:'ABC-123',title:'Dentista (remarcado)',start:'2027-03-31T10:00'}],now);
+ assert.deepEqual([again.created,again.updated,again.calendar.events.length],[[],['ABC-123'],3]);
+ const list=occurrences(again.calendar.events,new Date('2026-12-13T00:00:00Z'),new Date('2027-04-30T00:00:00Z'));
+ assert.deepEqual(list.map(o=>[o.uid,o.date,o.time,o.endTime]),[['W-1','2026-12-14','18:00','19:00'],['F-1','2026-12-24','',''],['W-1','2026-12-28','18:00','19:00'],['ABC-123','2027-03-31','10:00','11:00']]);
+ const text=buildCalendar('Agenda',again.calendar.events,now);
+ assert.match(text,/BEGIN:VTIMEZONE/);assert.match(text,/DTEND;VALUE=DATE:20261227/);assert.match(text,/RRULE:FREQ=WEEKLY;COUNT=3/);assert.match(text,/EXDATE;TZID=Europe\/London:20261221T180000/);
+ // Summer time: 09:00 in London is 08:00 UTC.
+ const summer=occurrences([normalizeEntry({uid:'s',title:'Verão',start:'2027-07-01T09:00'})],new Date('2027-06-30T00:00:00Z'),new Date('2027-07-02T00:00:00Z'));
+ assert.equal(summer[0].start,'2027-07-01T08:00:00.000Z');
+ assert.throws(()=>normalizeEntry({uid:'x',start:'14/12/2026'}));
 });

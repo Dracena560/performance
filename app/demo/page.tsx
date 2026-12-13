@@ -4,7 +4,8 @@ import { greetingFor,homeDashboard } from '@/lib/home';
 import { demoProfile,demoTennisLeague,demoToday,shiftDate } from '@/lib/demo-sections';
 export const dynamic='force-dynamic';
 export default function Page(){
- const today=demoToday();const at=(days:number,time:string)=>{const date=shiftDate(today,days);return {date,time,start:`${date}T${time||'00:00'}:00Z`,end:`${date}T${time||'00:00'}:00Z`,allDay:!time};};
- const events=[{id:'d1',title:'Corte de cabelo (exemplo)',location:'',...at(0,'10:00')},{id:'d2',title:'Reunião de equipe (exemplo)',location:'',...at(2,'09:30')},{id:'d3',title:'Jantar com amigos (exemplo)',location:'',...at(5,'')}];
- return <AppShell title="Hoje" active="hoje" demo><div className="content"><HomeDashboard demo data={homeDashboard({...demoProfile(),personal_tennis_league:demoTennisLeague()},today)} icloud={{connected:true,calendars:[{name:'Pessoal (exemplo)',error:'',count:2},{name:'Trabalho (exemplo)',error:'',count:1}],events:events.map((e,i)=>({...e,calendar:i===1?'Trabalho (exemplo)':'Pessoal (exemplo)'})),error:'',fetchedAt:new Date().toISOString()}} feedToken="" name="Visitante" greeting={greetingFor()}/></div></AppShell>;
+ const today=demoToday(),at=(days:number,time='')=>time?`${shiftDate(today,days)}T${time}`:shiftDate(today,days);
+ const event=(uid:string,title:string,start:string,extra:Record<string,unknown>={})=>({uid,title,start,end:'',allDay:!start.includes('T'),location:'',notes:'',url:'',calendar:'Pessoal',rrule:'',exdates:[],alarms:[],status:'CONFIRMED' as const,updatedAt:'',...extra});
+ const personal_calendar={name:'Agenda',events:[event('d1','Corte de cabelo (exemplo)',at(0,'10:00'),{end:at(0,'10:45'),location:'Centro'}),event('d2','Reunião de equipe (exemplo)',at(1,'09:30'),{end:at(1,'10:00'),calendar:'Trabalho',rrule:'FREQ=WEEKLY;COUNT=6'}),event('d3','Jantar com amigos (exemplo)',at(5))]};
+ return <AppShell title="Hoje" active="hoje" demo><div className="content"><HomeDashboard demo data={homeDashboard({...demoProfile(),personal_tennis_league:demoTennisLeague(),personal_calendar},today)} feedToken="" name="Visitante" greeting={greetingFor()}/></div></AppShell>;
 }

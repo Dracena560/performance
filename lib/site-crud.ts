@@ -1,3 +1,4 @@
+import { calendarSchema } from './calendar';
 import { tennisProfileSchema } from './tennis-club';
 import { priceInPounds } from './investment-fx';
 import { defaultHealthProfile,defaultHealthCards,defaultHealthSections } from './health-profile-defaults';
@@ -43,6 +44,7 @@ export const resources={
  investimentos:{key:'personal_investments',schema:investmentsSchema,empty:[],description:'Histórico de snapshots de investimentos e todos os itens. Para novo print prefira registrar_investimentos; para correções ou exclusões use edição por caminho.'},
  viagens:{key:'personal_trips',schema:z.array(tripSchema).max(1000),empty:[],description:'Lugares, país, data, nota e detalhes.'},
  contas:{key:'personal_bills',schema:billsSchema,empty:[],description:'Energia, gás, água, internet, Council Tax e outras contas.'},
+ calendario:{key:'personal_calendar',schema:calendarSchema,empty:{name:'Agenda',events:[]},description:'Agenda única do site (cartão Agenda da tela Hoje e o link .ics do iPhone), no formato dos eventos do Calendário da Apple. Prefira consultar_calendario, salvar_eventos_calendario e excluir_eventos_calendario.'},
  documentos_datas:{key:'personal_dates',schema:datesSchema,empty:[],description:'Documentos, visto, passaporte, garantias, assinaturas, consultas e respectivos vencimentos.'},
  preferencias:{key:'personal_preferences',schema:preferencesSchema,empty:{},description:'Preferências pessoais. Comida.Favoritas, Comida.Não gosta, Viagem.Clima e Restaurantes.Ambiente. series é uma lista de {id,name,rating}, nota de 0 a 10, texto com faixa (ex.: 7–10, dependendo do episódio) ou null. Não usar campos de carros, música ou intolerâncias aqui.'},
  eventos:{table:'events',schema:eventSchema,description:'Água, refeições (ingredientes, quantidades e todos os nutrientes), check-ins. local_date é calculada de timestamp em Europe/London.'},
