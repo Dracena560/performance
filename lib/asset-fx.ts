@@ -1,7 +1,7 @@
 import type { Asset, AssetCurrency } from './assets';
 
 /** Latest rate to pounds for each asset currency (Frankfurter, cached for an hour). Missing rates are simply left out. */
-export async function assetRates(assets:Asset[],fetcher:typeof fetch=fetch):Promise<Partial<Record<AssetCurrency,number>>>{
+export async function assetRates(assets:{currency:AssetCurrency}[],fetcher:typeof fetch=fetch):Promise<Partial<Record<AssetCurrency,number>>>{
  const rates:Partial<Record<AssetCurrency,number>>={GBP:1};
  for(const currency of new Set(assets.map(asset=>asset.currency).filter(currency=>currency!=='GBP'))){
   try{

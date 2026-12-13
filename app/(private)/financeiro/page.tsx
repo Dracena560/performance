@@ -4,6 +4,7 @@ import { personalData } from '@/lib/personal-data';
 import { localDate } from '@/lib/domain';
 import { readAssets } from '@/lib/assets';
 import { assetRates } from '@/lib/asset-fx';
+import { readBankAccounts } from '@/lib/bank-accounts';
 import { readHoldings,isoWeek } from '@/lib/holdings';
 import { ensureWeeklySnapshot,livePortfolio } from '@/lib/portfolio-data';
 import { healthService,healthUserId,supabase } from '@/lib/supabase/server';
@@ -15,6 +16,6 @@ export default async function Page(){
   try{const session=await supabase();const {data:{user}}=await session.auth.getUser();const r=await ensureWeeklySnapshot(healthUserId()?healthService():session,healthUserId()??user!.id);if(r.created){profile=await personalData();holdings=readHoldings(profile.personal_holdings);}}catch{/* prices unavailable now; try again later */}
  }
  const live=holdings.length?await livePortfolio(holdings).catch(()=>null):null;
- const assets=readAssets(profile.personal_assets);const rates=await assetRates(assets);
- return <AppFrame title="Financeiro"><div className="content"><FinanceSections finance={profile.personal_finance} investments={profile.personal_investments??[]} creditCard={profile.personal_credit_card} car={profile.personal_car} today={localDate()} holdings={holdings} liveRows={live?.rows??[]} liveAt={live?.updatedAt??null} assets={assets} rates={rates}/></div></AppFrame>;
+ const assets=readAssets(profile.personal_assets),accounts=readBankAccounts(profile.personal_bank_accounts);const rates=await assetRates([...assets,...accounts]);
+ return <AppFrame title="Financeiro"><div className="content"><FinanceSections finance={profile.personal_finance} investments={profile.personal_investments??[]} creditCard={profile.personal_credit_card} car={profile.personal_car} today={localDate()} holdings={holdings} liveRows={live?.rows??[]} liveAt={live?.updatedAt??null} assets={assets} accounts={accounts} rates={rates}/></div></AppFrame>;
 }

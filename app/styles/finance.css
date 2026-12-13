@@ -376,3 +376,12 @@
 .retirement-actions{display:flex;justify-content:flex-end;gap:var(--s-2);margin-top:var(--s-3)}
 @media (max-width:760px){.retirement-hero{grid-template-columns:1fr}.retirement-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .asset-autodebit{padding:6px 12px;border-radius:var(--r-md);background:color-mix(in srgb,var(--sys-blue) 10%,transparent);font-size:var(--fs-footnote);color:var(--label)}
+.bank-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:var(--s-3);align-items:end}
+.bank-form label{display:grid;gap:4px;font-size:var(--fs-footnote);color:var(--label-2)}
+.bank-check{display:flex!important;align-items:center;gap:8px;font-size:var(--fs-footnote);color:var(--label-2)}
+.bank-balance{display:grid;gap:2px}.bank-balance strong{font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}.bank-balance small{color:var(--label-2);font-size:var(--fs-footnote)}
+.bank-actions,.bank-update{display:flex;flex-wrap:wrap;gap:var(--s-2);align-items:center;justify-content:space-between}
+.bank-update input{flex:1 1 120px;min-width:0}
+.bank-history{list-style:none;margin:0;padding:0;display:grid;gap:4px;border-top:1px solid var(--separator);padding-top:var(--s-2)}
+.bank-history li{display:flex;justify-content:space-between;font-size:var(--fs-footnote);color:var(--label-2)}.bank-history b{color:var(--label-1);font-variant-numeric:tabular-nums}
+.bank-balance.negative strong,.finance-expand-stats b.bad{color:var(--sys-red)}

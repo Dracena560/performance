@@ -2,6 +2,7 @@ import { monthlyPortfolio,inPounds,investmentType,type InvestmentSnapshot } from
 import { latestCardEntry,parseMoney,type CreditCard } from './credit-card';
 import { moneyTotal,type Finance } from './personal';
 import { assetsInPounds,type Asset,type AssetCurrency } from './assets';
+import { bankAccountsInPounds,type BankAccount } from './bank-accounts';
 
 export type Line={label:string;value:number;note:string};
 const cents=(n:number)=>Math.round(n*100)/100;
@@ -29,10 +30,11 @@ export function latestInvestments(history:InvestmentSnapshot[]){
  * Net worth: investments (and the current account, when informed) minus the credit card bill
  * and what is left on the car finance. Items without data are listed in `missing`.
  */
-export function netWorth({investments,card,car,liveTotal=null,goods=[],rates={}}:{investments:InvestmentSnapshot[];card:CreditCard;car:unknown;liveTotal?:number|null;goods?:Asset[];rates?:Partial<Record<AssetCurrency,number>>}){
+export function netWorth({investments,card,car,liveTotal=null,goods=[],rates={},accounts=[]}:{investments:InvestmentSnapshot[];card:CreditCard;car:unknown;liveTotal?:number|null;goods?:Asset[];rates?:Partial<Record<AssetCurrency,number>>;accounts?:BankAccount[]}){
  const inv=latestInvestments(investments);const assets:Line[]=[],liabilities:Line[]=[],missing:string[]=[];
  if(liveTotal!==null&&liveTotal>0)assets.push({label:'Investimentos',value:Math.round(liveTotal*100)/100,note:'Cotação ao vivo da carteira, em libras'});else if(investments.length)assets.push({label:'Investimentos',value:inv.total,note:'Última posição de cada investimento, em libras'});else missing.push('investimentos');
  if(card.checkingBalance!==null)assets.push({label:'Conta corrente',value:card.checkingBalance,note:card.checkingDate?`Saldo de ${br(card.checkingDate)}`:'Saldo informado'});
+ if(accounts.length){const b=bankAccountsInPounds(accounts,rates);if(b.count)assets.push({label:'Contas bancárias',value:b.positive,note:`${b.count} ${b.count===1?'conta':'contas'} em libras, pela cotação do dia`});if(b.owing)liabilities.push({label:'Contas no negativo',value:b.overdrawn,note:`Cheque especial de ${b.owing} ${b.owing===1?'conta':'contas'}, em libras`});missing.push(...b.missing.map(name=>`cotação de ${name}`));}
  const bill=latestCardEntry(card);if(bill)liabilities.push({label:'Fatura do cartão',value:bill.balance,note:`Valor de ${br(bill.date)}`});else missing.push('fatura do cartão');
  const debt=carDebt(car);if(debt)liabilities.push({label:'Financiamento do carro',value:debt.value,note:debt.note});else if((car as any)?.extra?.financing?.instalment)missing.push('saldo do financiamento');
  // Bens: market value (or purchase price) as an asset, outstanding balances as a liability, converted to pounds.
@@ -46,13 +48,14 @@ export function netWorth({investments,card,car,liveTotal=null,goods=[],rates={}}
  * Emergency fund: money available right away (cash investments and the current account, after the card bill)
  * divided by the fixed monthly expenses of the budget. The usual goal is 6 months.
  */
-export function emergencyFund({investments,card,finance,target=6,includeChecking=true,subtractCard=true}:{investments:InvestmentSnapshot[];card:CreditCard;finance:Finance;target?:number;includeChecking?:boolean;subtractCard?:boolean}){
+export function emergencyFund({investments,card,finance,target=6,includeChecking=true,subtractCard=true,accounts=[],rates={}}:{investments:InvestmentSnapshot[];card:CreditCard;finance:Finance;target?:number;includeChecking?:boolean;subtractCard?:boolean;accounts?:BankAccount[];rates?:Partial<Record<AssetCurrency,number>>}){
  const inv=latestInvestments(investments);const bill=subtractCard?latestCardEntry(card)?.balance??0:0;
  const checking=includeChecking?card.checkingBalance??0:0;
- const available=cents(Math.max(0,inv.cash+checking-bill));
+ const other=bankAccountsInPounds(accounts,rates,true).positive;
+ const available=cents(Math.max(0,inv.cash+checking+other-bill));
  const fixedRows=finance.rows.filter(r=>r.type==='Fixo');
  const monthly=moneyTotal(fixedRows.length?fixedRows:finance.rows);
  const months=monthly>0?Math.round(available/monthly*10)/10:null;
  const goal=cents(monthly*target);
- return {available,cash:inv.cash,checking,bill,monthly,months,target,goal,gap:cents(Math.max(0,goal-available)),basis:fixedRows.length?'gastos fixos':'todas as despesas',level:months===null?'Sem dados':months>=target?'Completa':months>=target/2?'Em construção':'Baixa'};
+ return {available,cash:inv.cash,checking,other,bill,monthly,months,target,goal,gap:cents(Math.max(0,goal-available)),basis:fixedRows.length?'gastos fixos':'todas as despesas',level:months===null?'Sem dados':months>=target?'Completa':months>=target/2?'Em construção':'Baixa'};
 }
