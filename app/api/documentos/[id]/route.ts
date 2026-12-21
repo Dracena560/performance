@@ -1,0 +1,14 @@
+import { documentsBucket,jobFilePath,readJobs } from '@/lib/jobs';
+import { owner } from '@/lib/owner';
+export const dynamic='force-dynamic';
+
+/** Opens a private PDF; only the signed-in owner gets it. */
+export async function GET(_request:Request,{params}:{params:Promise<{id:string}>}){
+ const missing=()=>new Response('Not found',{status:404});
+ const access=await owner();if(!access)return missing();
+ const {id}=await params;
+ const result=await access.db.from('health_profiles').select('profile').eq('user_id',access.userId).maybeSingle();
+ const file=readJobs(result.data?.profile?.personal_jobs).flatMap(j=>j.files).find(f=>f.id===id);if(!file)return missing();
+ const {data,error}=await access.db.storage.from(documentsBucket).download(jobFilePath(access.userId,file.id));if(error||!data)return missing();
+ return new Response(await data.arrayBuffer(),{headers:{'content-type':'application/pdf','content-disposition':`inline; filename="documento.pdf"; filename*=UTF-8''${encodeURIComponent(file.name).replace(/'/g,'%27')}`,'cache-control':'private, no-store'}});
+}

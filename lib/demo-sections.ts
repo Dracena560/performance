@@ -186,6 +186,10 @@ export function demoPreferences():Preferences{
 export function demoProfile():Record<string,unknown>{
  return {
   personal_health_initialized:true,
+  personal_jobs:[{id:'demo-job',employer:'Empresa Exemplo Ltd',role:'Analista (exemplo)',band:'Nível 2',start:'2024-02-05',salary:40000,currency:'GBP',hours:'37,5 h por semana',place:'Londres',issued:'2024-01-10',sections:[
+   {title:'Férias',items:[['Por ano','25 dias'],['Feriados','8 dias']]},
+   {title:'Aviso prévio',items:[['Até 5 anos de casa','4 semanas'],['Depois de 5 anos','1 semana por ano trabalhado']]},
+   {title:'Previdência',items:[['Contribuição padrão','5% do salário']]}],notes:'Dados fictícios.'}],
   personal_health_display:{cards:[['Tipo sanguíneo','O+'],['VO₂ max','48,5'],['Resting energy','1.700 kcal'],['Altura','1,76 m']],sections:[
    ['Corpo e capacidade',['VO₂ max: 48,5 (exemplo)','Resting energy médio: 1.700 kcal/dia','Passos médios: 9.800/dia','Exercício médio: 52 min/dia']],
    ['Coração e recuperação',['Sem condições cardíacas relatadas (exemplo)','Frequência cardíaca registrada: 46–186 bpm','Faixa em sono: 48–62 bpm']],

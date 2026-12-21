@@ -381,5 +381,6 @@ export const englishExtra:Record<string,string>={
  'Magnésio':'Magnesium',
  'Glucosamina':'Glucosamine',
  'Cálcio':'Calcium',
- 'Potássio':'Potassium'
+ 'Potássio':'Potassium',
+ 'Contratos, condições e documentos do emprego':'Contracts, terms and employment documents','Salário no contrato':'Salary in the contract','Salário anual no contrato':'Yearly salary in the contract','por ano':'per year','Jornada':'Working hours','Local de trabalho':'Place of work','Encerrado':'Ended','Enviar PDF':'Upload PDF','Adicionar trabalho':'Add job','Termos do contrato':'Contract terms','Data do contrato':'Contract date','Contrato de':'Contract dated','Fim (vazio se atual)':'End (empty if current)'
 };

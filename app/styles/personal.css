@@ -227,3 +227,33 @@
 .body-measurements article.long strong{white-space:normal;font-weight:500;color:var(--label-2)}
 .body-measurements article strong{min-width:0;overflow-wrap:anywhere}
 .body-measurements>div:last-child{grid-auto-flow:row dense}
+
+/* Work: contract terms and files ------------------------------------------- */
+.information-card.tint-work{--card-tint:var(--sys-blue,var(--accent))}
+.job-body{display:grid;gap:var(--s-4)}
+.job-card{display:grid;gap:var(--s-5);min-width:0;padding:var(--s-5);border-radius:var(--r-md);background:var(--bg-3)}
+.job-card>header{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s-3)}
+.job-card h3{font-size:var(--fs-title2);line-height:var(--lh-title2);font-weight:700}
+.job-card header p,.job-facts dt,.job-facts small,.job-card>footer small{color:var(--label-2);font-size:var(--fs-footnote)}
+.job-status{padding:4px 12px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--card-tint) 14%,transparent);color:var(--card-tint);font-size:var(--fs-footnote);font-weight:600}
+.job-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s-4);margin:0}
+.job-facts dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
+.job-files{display:grid;gap:var(--s-2);justify-items:start}
+.job-files>div{display:flex;align-items:center;width:100%;border-radius:12px;background:var(--bg-2)}
+.job-files a{display:flex;flex:1;min-width:0;align-items:center;gap:var(--s-3);min-height:var(--hit);padding:8px 14px;color:var(--label)}
+.job-files a svg{flex:none;color:var(--card-tint)}
+.job-files a span{display:grid;min-width:0}
+.job-files a b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-subhead);font-weight:600}
+.job-files a small{color:var(--label-2);font-size:var(--fs-footnote)}
+.job-sections{columns:2;column-gap:var(--s-6)}
+.job-sections section{break-inside:avoid;padding:var(--s-3) 0 var(--s-4);border-top:1px solid var(--separator-soft)}
+.job-sections h4{margin:0 0 var(--s-2);font-size:var(--fs-headline);font-weight:600}
+.job-sections dl{display:grid;gap:var(--s-2);margin:0}
+.job-sections dt{color:var(--label-2);font-size:var(--fs-footnote)}
+.job-sections dd{margin:0;font-size:var(--fs-subhead);line-height:var(--lh-subhead);text-wrap:pretty;overflow-wrap:anywhere}
+.job-notes{white-space:pre-wrap}
+.job-card>footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--s-4)}
+.job-card>footer small{margin-right:auto}
+.job-form{display:grid;gap:var(--s-4)}
+.job-add{justify-self:start}
+@media (max-width:760px){.job-sections{columns:1}.job-card{padding:var(--s-4)}.job-form .document-fields{grid-template-columns:1fr}}
