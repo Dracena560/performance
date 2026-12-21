@@ -2,8 +2,9 @@
 import {useEffect,useMemo,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
-import {ArrowDown,ArrowUp,Bell,BookHeart,Brain,Database,Dog,Download,Droplets,Dumbbell,Eye,EyeOff,Pill,Plus,RotateCcw,Save,Settings2,Sparkles,Target,Trash2,Upload,UserRound,Wallet,X} from 'lucide-react';
+import {ArrowDown,ArrowUp,Bell,BookHeart,Brain,Database,Dog,Download,Droplets,Dumbbell,Eye,EyeOff,KeyRound,Pill,Plus,RotateCcw,Save,Settings2,Sparkles,Target,Trash2,Upload,UserRound,Wallet,X} from 'lucide-react';
 import {Button} from './ui/button';
+import {PasswordForm} from './password-form';
 import {ThemeToggle} from './theme-toggle';
 import {LanguageToggle} from './i18n';
 import {backupExportChunk,backupRestoreChunk,savePersonalSection} from '@/app/actions';
@@ -13,7 +14,7 @@ import {defaultSettings,dimensionKeys,isBuiltin,navigationToggles,reminderSource
 const dimensionLabel:Record<string,string>={mente:'Mente',humor:'Humor',corpo:'Corpo',digestao:'Digestão'};
 const kindLabel:Record<Topic['kind'],string>={checkin:'Check-in',activity:'Atividade',bowel:'Fezes'};
 const navLabel:Record<string,string>={financeiro:'Financeiro',tenis:'Tênis',caju:'Caju',diario:'Diário'};
-const sections=[['perfil','Perfil e menu',UserRound],['registrar','Registrar',Brain],['suplementos','Vitaminas',Sparkles],['remedios','Remédios',Pill],['agua','Água',Droplets],['metas','Metas do dia',Target],['vencimentos','Vencimentos',Bell],['financas','Finanças',Wallet],['treino','Treino',Dumbbell],['caju','Caju',Dog],['dados','Dados',Database]] as const;
+const sections=[['perfil','Perfil e menu',UserRound],['registrar','Registrar',Brain],['suplementos','Vitaminas',Sparkles],['remedios','Remédios',Pill],['agua','Água',Droplets],['metas','Metas do dia',Target],['vencimentos','Vencimentos',Bell],['financas','Finanças',Wallet],['treino','Treino',Dumbbell],['caju','Caju',Dog],['senha','Senha',KeyRound],['dados','Dados',Database]] as const;
 const slug=(text:string)=>text.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50)||'topico';
 const move=<T,>(list:T[],i:number,d:number)=>{const j=i+d;if(j<0||j>=list.length)return list;const next=[...list];[next[i],next[j]]=[next[j],next[i]];return next;};
 const numberValue=(v:string)=>v===''?0:Number(v);
@@ -188,6 +189,10 @@ export function SettingsView({initial,demo=false}:{initial:Settings;demo?:boolea
   <Section id="diario" icon={<BookHeart size={19}/>} title="Diário" help="Tópicos fixos para escolher ao escrever no diário, além das tags livres. Remover um tópico não apaga as entradas que já o usam." actions={<Link className="text-link" href={demo?'/demo/diario':'/diario'}>Abrir Diário</Link>}>
    <ul className="set-chips">{s.journal.topics.map(topic=><li key={topic}><span>{topic}</span><button type="button" aria-label={`Remover ${topic}`} onClick={()=>patch('journal',{topics:s.journal.topics.filter(t=>t!==topic)})}><X size={14}/></button></li>)}</ul>
    <AddField label="Novo tópico" placeholder="Ex.: Igreja, Projeto X" onAdd={v=>{if(!s.journal.topics.some(t=>t.toLocaleLowerCase('pt-BR')===v.toLocaleLowerCase('pt-BR')))patch('journal',{topics:[...s.journal.topics,v]});}}/>
+  </Section>
+
+  <Section id="senha" icon={<KeyRound size={19}/>} title="Senha" help="A senha para entrar no site. Ao trocar, os outros aparelhos precisam entrar de novo.">
+   <PasswordForm demo={demo}/>
   </Section>
 
   <Section id="dados" icon={<Database size={19}/>} title="Seus dados" help="Backup completo do banco: registros de saúde, refeições, água, sono, tênis, diário, finanças, bens, Caju, metas e configurações. O mesmo arquivo pode ser enviado aqui para restaurar tudo.">

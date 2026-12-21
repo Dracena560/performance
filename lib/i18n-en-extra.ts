@@ -382,5 +382,6 @@ export const englishExtra:Record<string,string>={
  'Glucosamina':'Glucosamine',
  'Cálcio':'Calcium',
  'Potássio':'Potassium',
- 'Contratos, condições e documentos do emprego':'Contracts, terms and employment documents','Salário no contrato':'Salary in the contract','Salário anual no contrato':'Yearly salary in the contract','por ano':'per year','Jornada':'Working hours','Local de trabalho':'Place of work','Encerrado':'Ended','Enviar PDF':'Upload PDF','Adicionar trabalho':'Add job','Termos do contrato':'Contract terms','Data do contrato':'Contract date','Contrato de':'Contract dated','Fim (vazio se atual)':'End (empty if current)'
+ 'Contratos, condições e documentos do emprego':'Contracts, terms and employment documents','Salário no contrato':'Salary in the contract','Salário anual no contrato':'Yearly salary in the contract','por ano':'per year','Jornada':'Working hours','Local de trabalho':'Place of work','Encerrado':'Ended','Enviar PDF':'Upload PDF','Adicionar trabalho':'Add job','Termos do contrato':'Contract terms','Data do contrato':'Contract date','Contrato de':'Contract dated','Fim (vazio se atual)':'End (empty if current)',
+ 'A senha para entrar no site. Ao trocar, os outros aparelhos precisam entrar de novo.':'The password to sign in to the site. After changing it, other devices need to sign in again.','Senha atual':'Current password','Nova senha':'New password','Repita a nova senha':'Repeat the new password','Trocar senha':'Change password','Trocando…':'Changing…','Mostrar senhas':'Show passwords'
 };
