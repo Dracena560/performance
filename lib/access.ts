@@ -8,6 +8,7 @@ export const modules=[
  ['tenis','Tênis','Partidas, perfil, agenda de jogos e liga'],
  ['caju','Caju','Ficha, comida, passeios e cuidados'],
  ['casal','Casal','Saúde, documentos pessoais, contatos e combinados dos dois para emergências; mostra o perfil de saúde do Felipe'],
+ ['receitas','Receitas','Ingredientes, modo de preparo, vídeos e links'],
  ['carro','Carro','Documentos, financiamento e manutenção'],
  ['viagens','Viagens','Lugares visitados e notas'],
  ['trabalho','Trabalho Felipe','Contratos, salário e PDFs do Felipe'],
@@ -26,15 +27,16 @@ export const ownerAccess:Access={owner:true,id:'',name:'',modules:moduleIds};
 /** Suggested for a new person: everything except the owner's journal and calendar. */
 export const suggestedModules=moduleIds.filter(id=>id!=='diario'&&id!=='agenda');
 
-export const grantVersion=3;
+export const grantVersion=4;
 const cleanModules=(value:unknown)=>Array.isArray(value)?moduleIds.filter(id=>value.includes(id)):[];
 export function readGrant(metadata:unknown):Grant|null{
  const raw=(metadata as {panel?:unknown}|null|undefined)?.panel as {name?:unknown;site?:unknown;mcp?:unknown;version?:unknown}|undefined;
  if(!raw||typeof raw!=='object')return null;
  // Grants saved before the areas were split: Trabalho became two areas and the owner's calendar is no longer shared by default.
  const split=(list:ModuleId[])=>Number(raw.version)>=2?list:moduleIds.filter(id=>id!=='agenda'&&list.includes(id==='trabalho_sara'?'trabalho':id));
- // Casal (version 3) is for both, so whoever already had access gets it; the owner can still switch it off.
- const upgrade=(list:ModuleId[])=>raw.version===grantVersion||!list.length?list:moduleIds.filter(id=>id==='casal'||split(list).includes(id));
+ // Casal (version 3) and Receitas (version 4) are for both, so whoever already had access gets them; the owner can still switch them off.
+ const added=(id:ModuleId)=>id==='receitas'||(id==='casal'&&Number(raw.version??0)<3);
+ const upgrade=(list:ModuleId[])=>raw.version===grantVersion||!list.length?list:moduleIds.filter(id=>added(id)||split(list).includes(id));
  return {name:typeof raw.name==='string'?raw.name.slice(0,60):'',site:upgrade(cleanModules(raw.site)),mcp:upgrade(cleanModules(raw.mcp))};
 }
 /** Access of a login in one channel. A login the owner never authorised gets nothing. */
@@ -51,7 +53,7 @@ export const sectionModule:Record<string,ModuleId>={
  personal_tennis:'tenis',personal_tennis_league:'tenis',
  personal_finance:'financeiro',personal_credit_card:'financeiro',personal_investments:'financeiro',personal_holdings:'financeiro',personal_assets:'financeiro',personal_bank_accounts:'financeiro',personal_bills:'financeiro',
  personal_exams:'saude',personal_health_display:'saude',personal_food_units:'saude',personal_health_initialized:'saude',
- personal_dog:'caju',personal_couple:'casal',personal_calendar:'agenda',personal_car:'carro',personal_trips:'viagens',personal_jobs:'trabalho',personal_jobs_sara:'trabalho_sara',
+ personal_dog:'caju',personal_couple:'casal',personal_recipes:'receitas',personal_calendar:'agenda',personal_car:'carro',personal_trips:'viagens',personal_jobs:'trabalho',personal_jobs_sara:'trabalho_sara',
 };
 /** Free health fields have no prefix; day and day-type limits (sodium, sugar, caffeine) belong to the targets. */
 export const moduleOfKey=(key:string):ModuleId|undefined=>!key.startsWith('personal_')||/^personal_[a-z_]+_(date|type)_/.test(key)?'saude':sectionModule[key];
@@ -59,7 +61,7 @@ export const moduleOfKey=(key:string):ModuleId|undefined=>!key.startsWith('perso
 /** Generic MCP resource → module; 'any' resources only return and change the person's own part (scope.ts). */
 export const resourceModule:Record<string,ModuleId|'any'>={
  perfil_tenis:'tenis',liga_tenis:'tenis',carteira:'financeiro',financeiro:'financeiro',cartao_credito:'financeiro',investimentos:'financeiro',contas:'financeiro',contas_bancarias:'financeiro',bens:'financeiro',
- configuracoes:'any',documentos_datas:'any',preferencias:'any',meu_cadastro:'any',caju:'caju',casal:'casal',carro:'carro',viagens:'viagens',calendario:'agenda',trabalho:'trabalho',trabalho_sara:'trabalho_sara',diario:'diario',
+ configuracoes:'any',documentos_datas:'any',preferencias:'any',meu_cadastro:'any',caju:'caju',casal:'casal',receitas:'receitas',carro:'carro',viagens:'viagens',calendario:'agenda',trabalho:'trabalho',trabalho_sara:'trabalho_sara',diario:'diario',
  exames:'saude',perfil_saude:'saude',resumo_perfil:'saude',eventos:'saude',registros:'saude',dias_metas:'saude',modelos_metas:'saude',agenda:'saude',alimentos:'saude',refeicoes_salvas:'saude',medidas_alimentos:'saude',rascunho_checkin:'saude',
 };
 /** MCP tool → module; 'any' tools check each resource or inner tool themselves. */
@@ -70,7 +72,7 @@ export const toolModule:Record<string,ModuleId|'any'>={
  consultar_calendario:'agenda',salvar_eventos_calendario:'agenda',excluir_eventos_calendario:'agenda',
  registrar_tenis:'tenis',registrar_resultado_liga:'tenis',salvar_jogador_liga:'tenis',remover_jogador_tenis:'tenis',consultar_programacao_tenis:'tenis',salvar_partida_agendada:'tenis',remover_partida_agendada:'tenis',criar_temporada_liga:'tenis',adicionar_imagem_liga:'tenis',consultar_liga:'tenis',
  registrar_caju:'caju',consultar_caju:'caju',registrar_comida_caju:'caju',registrar_atividade_caju:'caju',salvar_racao_caju:'caju',
- consultar_casal:'casal',
+ consultar_casal:'casal',salvar_receita:'receitas',consultar_receitas:'receitas',
  escrever_diario:'diario',consultar_diario:'diario',apagar_entrada_diario:'diario',
 };
 const own=<T,>(map:Record<string,T>,key:string)=>Object.hasOwn(map,key)?map[key]:undefined;

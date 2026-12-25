@@ -116,6 +116,19 @@ export async function savePersonalSection(section:unknown,input:unknown){
  await mergeProfileSection({[stored]:value},module);return true;
 }
 
+/** Creates a recipe or changes the fields sent. Problems come back as text, so the form can show them. */
+export async function saveRecipe(input:unknown):Promise<{id?:string;error?:string}>{
+ const session=await context('receitas');const {upsertRecipe}=await import('@/lib/recipes');const {updateProfile}=await import('@/lib/profile-store');let id='';
+ try{await updateProfile(session.db,session.user.id,profile=>{const r=upsertRecipe(profile.personal_recipes,z.record(z.unknown()).parse(input),localDate());id=r.recipe.id;return {...profile,personal_recipes:r.recipes};});}
+ catch(error){return {error:error instanceof z.ZodError?`Confira os campos: ${error.issues[0]?.message??''}`:(error as Error).message};}
+ revalidatePath('/','layout');return {id};
+}
+export async function deleteRecipe(id:unknown):Promise<{error?:string}>{
+ const session=await context('receitas');const {removeRecipe}=await import('@/lib/recipes');const {updateProfile}=await import('@/lib/profile-store');
+ try{await updateProfile(session.db,session.user.id,profile=>({...profile,personal_recipes:removeRecipe(profile.personal_recipes,z.string().parse(id))}));}catch(error){return {error:(error as Error).message};}
+ revalidatePath('/','layout');return {};
+}
+
 /** One card of Casal (felipe, sara or shared); the other cards are kept as stored. */
 export async function saveCouplePart(part:unknown,input:unknown){
  const session=await context('casal');const {writeCouplePart}=await import('@/lib/couple');const {updateProfile}=await import('@/lib/profile-store');

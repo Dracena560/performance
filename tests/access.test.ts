@@ -23,14 +23,14 @@ test('every resource, section and tool belongs to a module',()=>{
 test('a login the owner did not authorise gets nothing',()=>{
  assert.equal(userAccess({id:OWNER},OWNER,'site').owner,true);
  for(const app_metadata of [undefined,{},{panel:null},{panel:'x'},{panel:{site:'diario'}},{panel:{site:['nope']}}])assert.deepEqual(userAccess({id:STRANGER,app_metadata},OWNER,'site').modules,[]);
- const user={id:GUEST,app_metadata:{panel:{name:'Ana',site:['tenis','caju'],mcp:['caju'],version:3}}};
+ const user={id:GUEST,app_metadata:{panel:{name:'Ana',site:['tenis','caju'],mcp:['caju'],version:4}}};
  assert.deepEqual(userAccess(user,OWNER,'site').modules,['tenis','caju']);assert.deepEqual(userAccess(user,OWNER,'mcp').modules,['caju']);
  assert.equal(canUseTool(guest(),'estrutura_do_site'),false);assert.equal(canUseTool(guest(...moduleIds),'ferramenta_nova'),false);assert.equal(canUseResource(guest(...moduleIds),'constructor'),false);
 });
 test('grants saved before the areas were split keep working',()=>{
  const old=(modules:string[],version?:number)=>userAccess({id:GUEST,app_metadata:{panel:{name:'Ana',site:modules,mcp:[],version}}},OWNER,'site').modules;
- assert.deepEqual(old(['saude','agenda','documentos','trabalho','configuracoes']),['saude','casal','trabalho','trabalho_sara']);
- assert.deepEqual(old(['agenda','caju'],2),['caju','casal','agenda']);assert.deepEqual(old(['agenda','caju'],3),['caju','agenda'],'switched off stays off');assert.deepEqual(old([]),[]);
+ assert.deepEqual(old(['saude','agenda','documentos','trabalho','configuracoes']),['saude','casal','receitas','trabalho','trabalho_sara']);
+ assert.deepEqual(old(['agenda','caju'],2),['caju','casal','receitas','agenda']);assert.deepEqual(old(['agenda','caju'],3),['caju','receitas','agenda'],'Casal switched off stays off');assert.deepEqual(old(['agenda','caju'],4),['caju','agenda'],'switched off stays off');assert.deepEqual(old([]),[]);
 });
 test('everything except the journal and the agenda is suggested for a new person',()=>{
  assert.deepEqual(moduleIds.filter(id=>!(suggestedModules as ModuleId[]).includes(id)).sort(),['agenda','diario']);
@@ -94,7 +94,7 @@ test('the MCP route answers each person with their own permissions',async()=>{
  Object.assign(process.env,{HEALTH_GPT_USER_ID:OWNER,HEALTH_GPT_ACTION_KEY:'test-key',SUPABASE_SERVICE_ROLE_KEY:'test',NEXT_PUBLIC_SUPABASE_URL:'https://db.test',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'test'});
  const original=globalThis.fetch,seen:string[]=[];let modules:ModuleId[]=['caju','agenda'];
  globalThis.fetch=(async(input:any)=>{const url=String(input?.url??input);seen.push(url);const json=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json'}});
-  if(url.includes('/auth/v1/admin/users/'))return url.includes(GUEST)?json({id:GUEST,app_metadata:{panel:{name:'Ana',site:[],mcp:modules,version:3}}}):json({id:STRANGER,app_metadata:{}});
+  if(url.includes('/auth/v1/admin/users/'))return url.includes(GUEST)?json({id:GUEST,app_metadata:{panel:{name:'Ana',site:[],mcp:modules,version:4}}}):json({id:STRANGER,app_metadata:{}});
   if(url.includes('/rest/v1/health_profiles'))return json([{profile}]);
   return json([]);}) as typeof fetch;
  const call=(sub:string,name:string,args={})=>mcp(sub,'tools/call',{name,arguments:args});
