@@ -1,11 +1,12 @@
 import { documentsBucket,jobFilePath,readJobs } from '@/lib/jobs';
-import { owner } from '@/lib/owner';
+import { can } from '@/lib/access';
+import { viewer } from '@/lib/session';
 export const dynamic='force-dynamic';
 
-/** Opens a private PDF; only the signed-in owner gets it. */
+/** Opens a private PDF; only people with the Trabalho module get it. */
 export async function GET(_request:Request,{params}:{params:Promise<{id:string}>}){
  const missing=()=>new Response('Not found',{status:404});
- const access=await owner();if(!access)return missing();
+ const access=await viewer();if(!access||!can(access.access,'trabalho'))return missing();
  const {id}=await params;
  const result=await access.db.from('health_profiles').select('profile').eq('user_id',access.userId).maybeSingle();
  const file=readJobs(result.data?.profile?.personal_jobs).flatMap(j=>j.files).find(f=>f.id===id);if(!file)return missing();

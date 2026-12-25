@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { documentsBucket,isPdf,jobFilePath,jobsSchema,maxJobFileBytes,upsertJob,type Job } from '@/lib/jobs';
-import { owner } from '@/lib/owner';
+import { allow } from '@/lib/session';
 import { updateProfile } from '@/lib/profile-store';
 
-async function access(){const found=await owner();if(!found)throw new Error('Sua sessão expirou. Entre novamente.');return found;}
+const access=()=>allow('trabalho');
 async function change(transform:(jobs:Job[])=>Job[]){const {db,userId}=await access();let jobs:Job[]=[];await updateProfile(db,userId,profile=>{jobs=transform(jobsSchema.parse(profile.personal_jobs??[]));return {...profile,personal_jobs:jobs};});revalidatePath('/','layout');return jobs;}
 
 export async function saveJob(input:unknown){return change(jobs=>upsertJob(jobs,input));}

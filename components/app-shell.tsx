@@ -3,8 +3,8 @@ import { ThemeToggle } from './theme-toggle';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ArrowUpRight, ChevronLeft, HeartPulse, LayoutGrid, LogOut, Plus, RotateCw, Settings2 } from 'lucide-react';
-import { useSettings } from './settings-context';
-import { demoPath, parentScreen, siteNavigation, type NavigationKey } from './site-navigation';
+import { useAccess, useSettings } from './settings-context';
+import { canOpen, demoPath, parentScreen, siteNavigation, type NavigationKey } from './site-navigation';
 import { logout } from '@/app/actions';
 import { LanguageToggle, useLang, usePageReady } from './i18n';
 import type { MessageKey } from '@/lib/i18n';
@@ -30,8 +30,11 @@ export function AppShell({ title, active, demo = false, onNavigate, onQuickActio
   const router = useRouter();
   const { t } = useLang();
   const settings = useSettings();
+  const access = useAccess();
   const name = settings.profile.name || 'Felipe';
-  const visible = siteNavigation.filter(([key]) => !(settings.menu.hidden as string[]).includes(key) || key === active);
+  /** A guest sees the owner's panel under their own name. */
+  const person = access.owner ? name : access.name || name;
+  const visible = siteNavigation.filter(([key]) => canOpen(access, key) && (!(settings.menu.hidden as string[]).includes(key) || key === active));
   usePageReady();
   const navLabel = (key: NavigationKey, compact = false) => {
     const short = `nav.${key}.short` as MessageKey;
@@ -76,8 +79,8 @@ export function AppShell({ title, active, demo = false, onNavigate, onQuickActio
       </nav>
       <div className="sidebar-bottom">
         <div className="profile">
-          <span className="avatar" aria-hidden>{name.slice(0, 1).toUpperCase()}</span>
-          <span className="profile-text"><strong>{name}</strong><small>{demo ? t('shell.demo') : t('shell.personalSpace')}</small></span>
+          <span className="avatar" aria-hidden>{person.slice(0, 1).toUpperCase()}</span>
+          <span className="profile-text"><strong>{person}</strong><small>{demo ? t('shell.demo') : t('shell.personalSpace')}</small></span>
           {!demo && <button className="button icon ghost frame-logout" aria-label={t('shell.logout')} title={t('shell.logout')} onClick={() => logout()}><LogOut size={18} /></button>}
         </div>
         <small className="timezone">Europe/London</small>

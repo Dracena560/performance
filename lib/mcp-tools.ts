@@ -1,5 +1,6 @@
 import { saveExercise } from '@/lib/save-exercise';
 import { priceInPounds } from '@/lib/investment-fx';
+import { canUseTool,denied,scopeProfile,type Access } from '@/lib/access';
 import { siteTools } from '@/lib/site-tools';
 import { catalog,siteRead,siteWrite } from '@/lib/site-crud';
 import { revalidatePath } from 'next/cache';
@@ -87,30 +88,34 @@ function input(value: unknown) { return value && typeof value === 'object' && !A
 function dateFrom(value: unknown) { return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); }
 async function saveRecord(db: ReturnType<typeof database>, category: string, args: Record<string, unknown>) { const date=dateFrom(args.date); const result=await db.from('health_records').insert({ user_id: process.env.HEALTH_GPT_USER_ID!, category, recorded_on: date, recorded_at: new Date().toISOString(), payload: args.data ?? args, source: 'ChatGPT' }).select().single(); if(result.error) throw new Error(result.error.message); return result.data; }
 
-export async function callTool(name: string, argumentsValue: unknown) {
+/** The tools this person may see. */
+export const toolsFor=(access:Access)=>toolList.filter(tool=>canUseTool(access,tool.name));
+
+export async function callTool(name: string, argumentsValue: unknown, access: Access) {
+  if(!canUseTool(access,name))throw new Error(denied);
   const args = input(argumentsValue); const db = database(); const key = typeof args.idempotency_key === 'string' ? args.idempotency_key : randomUUID();
   if(name==='registrar_varios'){
    const ops=Array.isArray(args.operations)?args.operations.slice(0,25):[];if(!ops.length)throw new Error('Envie ao menos uma operação.');
    const results:unknown[]=[];
    for(const [i,op] of ops.entries()){const tool=toolList.find(t=>t.name===op?.tool);
     if(!tool||op.tool==='registrar_varios'||tool.annotations.destructiveHint||/^excluir/.test(op.tool)){results.push({index:i,tool:op?.tool,ok:false,error:'Ferramenta não permitida em lote.'});continue;}
-    try{const r:any=await callTool(op.tool,op.arguments??{});results.push({index:i,tool:op.tool,ok:!r?.isError,result:r?.structuredContent??r?.content?.[0]?.text});}catch(e){results.push({index:i,tool:op.tool,ok:false,error:e instanceof Error?e.message:'Falhou.'});}}
+    try{const r:any=await callTool(op.tool,op.arguments??{},access);results.push({index:i,tool:op.tool,ok:!r?.isError,result:r?.structuredContent??r?.content?.[0]?.text});}catch(e){results.push({index:i,tool:op.tool,ok:false,error:e instanceof Error?e.message:'Falhou.'});}}
    return textResult({done:results.filter((r:any)=>r.ok).length,failed:results.filter((r:any)=>!r.ok).length,results});
   }
-  if(name==='estrutura_do_site')return textResult(catalog());
+  if(name==='estrutura_do_site')return textResult(catalog(access));
   if(name==='registrar_saldo_conta'){if(typeof args.balance!=='number')throw new Error('Informe o saldo.');let r:any;await updateProfile(db,process.env.HEALTH_GPT_USER_ID!,profile=>{r=recordBalance(readBankAccounts(profile.personal_bank_accounts),{id:typeof args.id==='string'?args.id:undefined,name:typeof args.name==='string'?args.name:undefined,bank:typeof args.bank==='string'?args.bank:undefined,country:typeof args.country==='string'?args.country:undefined,currency:typeof args.currency==='string'?args.currency as any:undefined,balance:args.balance as number,date:dateFrom(args.date),notes:typeof args.notes==='string'?args.notes:''});return {...profile,personal_bank_accounts:r.accounts};});revalidatePath('/','layout');return textResult({saved:true,created:r.created,account:{id:r.account.id,name:r.account.name,currency:r.account.currency,latest:latestBalance(r.account),entries:r.account.history.length}});}
   if(name==='consultar_calendario'||name==='salvar_eventos_calendario'||name==='excluir_eventos_calendario'){
    const uid=process.env.HEALTH_GPT_USER_ID!;
    if(name==='salvar_eventos_calendario'){const list=Array.isArray(args.events)?args.events.slice(0,200):[];if(!list.length)throw new Error('Envie ao menos um evento.');let r:any;await updateProfile(db,uid,profile=>{r=upsertEvents(readCalendar(profile.personal_calendar),list);return {...profile,personal_calendar:r.calendar};});revalidatePath('/','layout');return textResult({saved:true,created:r.created.length,updated:r.updated.length,total:r.calendar.events.length,uids:[...r.created,...r.updated]});}
    if(name==='excluir_eventos_calendario'){const uids=new Set((Array.isArray(args.uids)?args.uids:[]).filter((u:unknown)=>typeof u==='string'));if(!uids.size)throw new Error('Envie os uids.');let removed=0,total=0;await updateProfile(db,uid,profile=>{const cal=readCalendar(profile.personal_calendar);const events=cal.events.filter(e=>!uids.has(e.uid));removed=cal.events.length-events.length;total=events.length;return {...profile,personal_calendar:{...cal,events}};});revalidatePath('/','layout');return textResult({deleted:removed,total});}
    const result=await db.from('health_profiles').select('profile').eq('user_id',uid).maybeSingle();if(result.error)throw new Error('Não foi possível consultar o calendário.');
-   const profile=result.data?.profile??{},cal=readCalendar(profile.personal_calendar),today=dateFrom(undefined),from=dateFrom(args.date_from),plus=new Date(Date.parse(today+'T12:00:00Z')+30*86400000).toISOString().slice(0,10),to=typeof args.date_to==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(args.date_to)?args.date_to:plus;
+   const profile=scopeProfile(result.data?.profile??{},access),cal=readCalendar(profile.personal_calendar),today=dateFrom(undefined),from=dateFrom(args.date_from),plus=new Date(Date.parse(today+'T12:00:00Z')+30*86400000).toISOString().slice(0,10),to=typeof args.date_to==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(args.date_to)?args.date_to:plus;
    const occ=occurrences(cal.events,new Date(from+'T00:00:00Z'),new Date(Date.parse(to+'T00:00:00Z')+86400000),1000);const inRange=new Set(occ.map(o=>o.uid));
    return textResult({name:cal.name,timezone:'Europe/London',total_events:cal.events.length,events:args.all===true?cal.events:cal.events.filter(e=>inRange.has(e.uid)),occurrences:occ.map(({id,uid,title,date,time,endTime,allDay,location,calendar,status})=>({id,uid,title,date,time,endTime,allDay,location,calendar,status})),site_dates:siteEntries(profile,today).filter(e=>e.start.slice(0,10)>=from&&e.start.slice(0,10)<=to)});
   }
 
-  if(name==='consultar_dados_site')return textResult(await siteRead(db,process.env.HEALTH_GPT_USER_ID!,args));
-  if(name==='adicionar_dados_site'||name==='editar_dados_site'||name==='excluir_dados_site')return textResult(await siteWrite(db,process.env.HEALTH_GPT_USER_ID!,name==='adicionar_dados_site'?'add':name==='editar_dados_site'?'edit':'delete',args));
+  if(name==='consultar_dados_site')return textResult(await siteRead(db,process.env.HEALTH_GPT_USER_ID!,args,access));
+  if(name==='adicionar_dados_site'||name==='editar_dados_site'||name==='excluir_dados_site')return textResult(await siteWrite(db,process.env.HEALTH_GPT_USER_ID!,name==='adicionar_dados_site'?'add':name==='editar_dados_site'?'edit':'delete',args,access));
   if(name==='consultar_investimentos'){const result=await db.from('health_profiles').select('profile').eq('user_id',process.env.HEALTH_GPT_USER_ID!).maybeSingle();if(result.error)throw new Error('Não foi possível consultar os investimentos.');const history=investmentsSchema.parse(result.data?.profile?.personal_investments??[]);const ids=[...new Set(history.flatMap(s=>s.items.map(i=>i.asset_id)))];return textResult({history,assets:ids.map(id=>({asset_id:id,...investmentChange(history,id)}))});}
   if(name==='registrar_investimentos'){const snapshot=await priceInPounds(investmentSnapshotSchema.parse(args));const saved=await updateProfile(db,process.env.HEALTH_GPT_USER_ID!,profile=>({...profile,personal_investments:appendSnapshot(investmentsSchema.parse(profile.personal_investments??[]),snapshot)}));return textResult({saved:true,id:snapshot.id,snapshot:saved.personal_investments.find((s:any)=>s.id===snapshot.id)});}
   if(name==='consultar_programacao_tenis'){const result=await db.from('health_profiles').select('profile').eq('user_id',process.env.HEALTH_GPT_USER_ID!).maybeSingle();if(result.error)throw new Error('Não foi possível consultar a programação.');const profile=result.data?.profile??{};const tennis=tennisProfileSchema.parse(profile.personal_tennis??{});const league=readLeague(profile.personal_tennis_league);return textResult({profile:{name:tennis.name},upcoming:tennis.upcoming,players:league.players});}
@@ -131,7 +136,7 @@ export async function callTool(name: string, argumentsValue: unknown) {
   if(name==='consultar_carteira'){const result=await db.from('health_profiles').select('profile').eq('user_id',process.env.HEALTH_GPT_USER_ID!).maybeSingle();if(result.error)throw new Error('Não foi possível consultar a carteira.');const holdings=readHoldings(result.data?.profile?.personal_holdings);const live=await livePortfolio(holdings);return textResult({holdings,live:live.rows,total_gbp:live.rows.reduce((t,r)=>t+(r.valueGBP??0),0),updated_at:live.updatedAt});}
   if(name==='consultar_liga'){const result=await db.from('health_profiles').select('profile').eq('user_id',process.env.HEALTH_GPT_USER_ID!).maybeSingle();if(result.error)throw new Error('Não foi possível consultar a liga.');return textResult(leagueSummary(readLeague(result.data?.profile?.personal_tennis_league),dateFrom(undefined),typeof args.season_id==='string'?args.season_id:undefined));}
   if(name==='registrar_cartao_credito'){let card:unknown;await updateProfile(db,process.env.HEALTH_GPT_USER_ID!,profile=>{card=applyCardReport(profile.personal_credit_card,args,dateFrom(undefined));return {...profile,personal_credit_card:card};});return textResult({saved:true,cartao_credito:card});}
-  if(name==='previsao_financeira'){const result=await db.from('health_profiles').select('profile').eq('user_id',process.env.HEALTH_GPT_USER_ID!).maybeSingle();if(result.error)throw new Error('Não foi possível consultar o financeiro.');return textResult(financePlan(result.data?.profile??{},dateFrom(args.date)));}
+  if(name==='previsao_financeira'){const result=await db.from('health_profiles').select('profile').eq('user_id',process.env.HEALTH_GPT_USER_ID!).maybeSingle();if(result.error)throw new Error('Não foi possível consultar o financeiro.');return textResult(financePlan(scopeProfile(result.data?.profile??{},access),dateFrom(args.date)));}
   if(name==='registrar_diario'){
     const value=diarySchema.parse(args);
     if(value.kind==='water'){const event=await saveActionEvent(db,eventBase('water',{volume:value.volume_ml!,beverage:'água'},value.occurred_at,value.notes),key);return textResult({saved:true,event});}
@@ -170,13 +175,13 @@ export async function callTool(name: string, argumentsValue: unknown) {
   if (name === 'consultar_itens') { const date=dateFrom(args.date);const [events,records]=await Promise.all([db.from('events').select('id,local_date,timestamp,type,data,notes,source').eq('user_id',process.env.HEALTH_GPT_USER_ID!).eq('local_date',date).order('timestamp'),db.from('health_records').select('id,category,recorded_on,recorded_at,payload,source').eq('user_id',process.env.HEALTH_GPT_USER_ID!).eq('recorded_on',date).order('recorded_at')]);if(events.error||records.error)throw new Error(events.error?.message??records.error?.message);return textResult({date,eventos:events.data,registros:records.data}); }
   if(name==='editar_item'||name==='excluir_item'){
    const resource=args.collection==='evento'?'eventos':args.collection==='registro'?'registros':null;if(!resource)throw new Error('Coleção inválida.');
-   const read=await siteRead(db,process.env.HEALTH_GPT_USER_ID!,{resource,id:args.id,limit:1});const item=read.items?.[0];if(!item)throw new Error('Item não encontrado.');
+   const read=await siteRead(db,process.env.HEALTH_GPT_USER_ID!,{resource,id:args.id,limit:1},access);const item=read.items?.[0];if(!item)throw new Error('Item não encontrado.');
    const operations:any[]=[];const escape=(key:string)=>key.replaceAll('~','~0').replaceAll('/','~1');
    for(const [field,value] of Object.entries(input(args.data)))operations.push({op:'add',path:`/${resource==='eventos'?'data':'payload'}/${escape(field)}`,value});
    if(typeof args.notes==='string')operations.push({op:'add',path:resource==='eventos'?'/notes':'/payload/notes',value:args.notes});
    if(typeof args.occurred_at==='string'&&resource==='eventos')operations.push({op:'replace',path:'/timestamp',value:args.occurred_at});
    if(typeof args.date==='string'&&resource==='registros')operations.push({op:'replace',path:'/recorded_on',value:args.date});
-   return textResult(await siteWrite(db,process.env.HEALTH_GPT_USER_ID!,name==='excluir_item'?'delete':'edit',{resource,id:args.id,expected_version:item.version,operations}));
+   return textResult(await siteWrite(db,process.env.HEALTH_GPT_USER_ID!,name==='excluir_item'?'delete':'edit',{resource,id:args.id,expected_version:item.version,operations},access));
   }
   if (name === 'meu_dia') { const date=dateFrom(args.date);const [summary,records,plan]=await Promise.all([dailySummary(db,process.env.HEALTH_GPT_USER_ID!,date),db.from('health_records').select('category,recorded_at,payload,source').eq('user_id',process.env.HEALTH_GPT_USER_ID!).eq('recorded_on',date).order('recorded_at'),db.from('day_plans').select('*').eq('user_id',process.env.HEALTH_GPT_USER_ID!).eq('local_date',date).maybeSingle()]);if(records.error||plan.error)throw new Error(records.error?.message??plan.error?.message);return textResult({date,summary,health_records:records.data,plan:plan.data,analysis_instruction:'Compare carga planejada e realizada; conecte sono, exercício, digestão, refeições, hidratação e check-ins quando houver evidência. Diga também o que ainda não é possível concluir.'}); }
   throw new Error('Ferramenta não encontrada.');

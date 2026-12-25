@@ -77,3 +77,14 @@
 .set-chips li{display:inline-flex;align-items:center;gap:4px;padding:4px 6px 4px 12px;border-radius:var(--r-pill);background:var(--fill-3);font-size:var(--fs-footnote);font-weight:600}
 .set-chips button{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:var(--label-2)}
 .set-chips button:hover{background:var(--fill-2);color:var(--sys-red)}
+.people{display:grid;gap:var(--s-3);margin-top:var(--s-3)}
+.people-card{border:1px solid var(--separator);border-radius:14px;padding:var(--s-3) var(--s-4)}
+.people-card summary{cursor:pointer;display:grid;gap:2px;overflow-wrap:anywhere}
+.people-card summary small{color:var(--label-2)}
+.people-card[open]>summary{margin-bottom:var(--s-3)}
+.people-modules{width:100%;border-collapse:collapse;margin:var(--s-3) 0}
+.people-modules th,.people-modules td{padding:var(--s-2) 0;border-bottom:1px solid var(--separator);text-align:left;font-weight:400;vertical-align:middle}
+.people-modules thead th{font-size:var(--fs-footnote);font-weight:600;color:var(--label-2)}
+.people-modules tbody small{display:block;color:var(--label-2);font-size:var(--fs-footnote)}
+.people-modules tr>:not(:first-child){width:76px;text-align:center}
+.people-modules td .set-toggle{justify-content:center}

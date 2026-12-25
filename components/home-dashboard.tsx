@@ -5,6 +5,8 @@ import { ArrowUpRight, CalendarDays, Car, Check, Copy, Link2, Trophy, Wallet } f
 import { createCalendarFeed } from '@/app/actions';
 import type { HomeDashboardData } from '@/lib/home';
 import { flag } from '@/lib/tennis-league';
+import { can } from '@/lib/access';
+import { useAccess } from './settings-context';
 import { AssistantBox } from './assistant-box';
 
 const money=(value:number|null|undefined)=>value===null||value===undefined?'—':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'GBP'}).format(value);
@@ -32,7 +34,7 @@ function Ring({days,label,date,detail}:{days:number|null;label:string;date:strin
 
 const siteKind=(calendar:string)=>/tênis/i.test(calendar)?'tenis':/carro/i.test(calendar)?'carro':'documento';
 /** The one calendar: events the Muse AI keeps in step with Apple Calendar, plus the dates the site knows. */
-function AgendaCard({data,feedToken,demo}:{data:HomeDashboardData;feedToken:string;demo:boolean}){
+function AgendaCard({data,feedToken,demo,share}:{data:HomeDashboardData;feedToken:string;demo:boolean;share:boolean}){
  const router=useRouter();
  const [token,setToken]=useState(feedToken),[origin,setOrigin]=useState(''),[copied,setCopied]=useState(false),[error,setError]=useState(''),[sharing,setSharing]=useState(false);
  useEffect(()=>setOrigin(window.location.origin),[]);
@@ -41,7 +43,7 @@ function AgendaCard({data,feedToken,demo}:{data:HomeDashboardData;feedToken:stri
  const copy=async()=>{await navigator.clipboard.writeText(feed);setCopied(true);setTimeout(()=>setCopied(false),1800);};
  const rows=data.agenda;
  return <section className="panel home-card home-cal" style={{['--home-tint' as string]:'var(--sys-indigo)'}} aria-labelledby="home-agenda">
-  <div className="home-card-head"><h2 id="home-agenda"><CalendarDays size={18}/>Agenda</h2><div className="home-head-actions"><button type="button" className="text-link" aria-expanded={sharing} onClick={()=>setSharing(v=>!v)}>{sharing?'Voltar':'No iPhone'}</button></div></div>
+  <div className="home-card-head"><h2 id="home-agenda"><CalendarDays size={18}/>Agenda</h2><div className="home-head-actions">{share&&<button type="button" className="text-link" aria-expanded={sharing} onClick={()=>setSharing(v=>!v)}>{sharing?'Voltar':'No iPhone'}</button>}</div></div>
   {sharing?<div className="home-feed">
    {feed?<><span>Assine esta agenda no Calendário do iPhone/Mac para ver nele tudo o que está aqui. Ela se atualiza sozinha.</span><div className="home-actions"><a className="button primary small" href={feed.replace(/^https?:/,'webcal:')}>Assinar</a><button type="button" className="button secondary small" onClick={copy}>{copied?<Check size={14}/>:<Copy size={14}/>}{copied?'Copiado':'Copiar link'}</button><button type="button" className="text-link" onClick={create}>Gerar novo link</button></div></>
    :<><span>Crie um link secreto e assine no Calendário do iPhone/Mac para ver nele tudo o que está aqui.</span><button type="button" className="button primary small" onClick={create}><Link2 size={14}/>Criar link da agenda</button></>}
@@ -52,13 +54,13 @@ function AgendaCard({data,feedToken,demo}:{data:HomeDashboardData;feedToken:stri
 
 /** Hoje: contas and the agenda on top, a full tennis section, then the car. */
 export function HomeDashboard({data,feedToken,name,greeting,demo=false}:{data:HomeDashboardData;feedToken:string;name:string;greeting:string;demo?:boolean}){
- const {finance,tennis,car}=data;
+ const {finance,tennis,car}=data;const access=useAccess();
  const card=finance.card;
  return <div className="home-dashboard">
   <div className="page-heading"><div><h1>{greeting}, {name}</h1><p>{new Intl.DateTimeFormat('pt-BR',{dateStyle:'full',timeZone:'UTC'}).format(new Date(data.today+'T12:00:00Z'))}</p></div></div>
   <AssistantBox demo={demo}/>
   <div className="home-top">
-   <section className="panel home-card" style={{['--home-tint' as string]:'var(--tint-finance)'}} aria-labelledby="home-bills">
+   {can(access,'financeiro')&&<section className="panel home-card" style={{['--home-tint' as string]:'var(--tint-finance)'}} aria-labelledby="home-bills">
     <div className="home-card-head"><h2 id="home-bills"><Wallet size={18}/>Contas</h2><a className="text-link" href="/financeiro">Financeiro <ArrowUpRight size={14}/></a></div>
     <div className="home-figures"><div><small>Ter na conta (10 dias)</small><strong>{money(finance.needed)}</strong></div><div><small>Pagar no cartão agora</small><strong className="accent">{money(finance.payNow)}</strong></div></div>
     <ScrollList count={finance.debits.length}>
@@ -67,10 +69,11 @@ export function HomeDashboard({data,feedToken,name,greeting,demo=false}:{data:Ho
      {!finance.debits.length&&!(card.balance>0)&&<li className="field-help home-empty">Nenhum débito nos próximos 10 dias.</li>}
     </ScrollList>
     <p className="home-foot">Sobra no mês: <b>{money(finance.surplus)}</b>{finance.reserveYear?<> · reserva em {finance.reserveYear.label}: <b>{money(finance.reserveYear.reserve)}</b></>:null}</p>
-   </section>
-   <div className="home-stack"><div className="home-stack-inner single"><AgendaCard data={data} feedToken={feedToken} demo={demo}/></div></div>
+   </section>}
+   {can(access,'agenda')&&<div className="home-stack"><div className="home-stack-inner single"><AgendaCard data={data} feedToken={feedToken} demo={demo} share={access.owner}/></div></div>}
   </div>
 
+  {can(access,'tenis')&&<>
   <div className="home-section-title"><h2><Trophy size={20}/>Tênis</h2><a className="text-link" href="/tenis">Abrir Tênis <ArrowUpRight size={14}/></a></div>
   <section className="panel home-card home-tennis" style={{['--home-tint' as string]:'var(--tint-tennis)'}} aria-label="Tênis">
    {tennis.season&&tennis.status?<>
@@ -88,15 +91,18 @@ export function HomeDashboard({data,feedToken,name,greeting,demo=false}:{data:Ho
     {tennis.pendingWith.length>0&&<div className="home-pending"><h3>Falta jogar com · {tennis.pendingWith.length}</h3><div className="home-chips">{tennis.pendingWith.map(p=><span key={p.id}>{flag(p.country)} {p.name}</span>)}</div></div>}
    </>:<p className="field-help">Nenhuma temporada da liga cadastrada.</p>}
   </section>
+  </>}
 
+  {can(access,'carro')&&<>
   <div className="home-section-title"><h2><Car size={20}/>Carro{car.model?` · ${car.model}`:''}{car.registration?` ${car.registration}`:''}</h2><a className="text-link" href="/minhas-informacoes">Abrir Carro <ArrowUpRight size={14}/></a></div>
   <section className="panel home-card" style={{['--home-tint' as string]:'var(--sys-orange)'}} aria-label="Carro">
    <div className="home-rings">{car.checks.map(c=><Ring key={c.key} days={c.days} label={c.label} date={c.date} detail={c.detail}/>)}</div>
    <div className="home-car-rows">
     <div className="home-row"><span className="home-ico">£</span><span className="home-grow"><b>Financiamento</b>{car.financing?<><span className="home-bar"><i style={{width:`${Math.round(car.financing.paid/car.financing.term*100)}%`,background:'var(--tint-finance)'}}/></span><small>{car.financing.paid} de {car.financing.term} parcelas{car.financing.next?` · próxima ${dayLabel(car.financing.next,data.today)}`:''}{car.financing.instalment?` · ${money(car.financing.instalment)}`:''}</small></>:<small>Sem financiamento cadastrado</small>}</span></div>
-    <div className="home-row"><span className="home-ico">P</span><span className="home-grow"><b>Estacionamento e pedágios</b>{car.parking.length?<small>{car.parking.map(p=>`${p.name}${p.value!==null?` ${money(p.value)}`:''}${p.day?` · dia ${p.day}`:''}`).join(' · ')}</small>:<small>Nenhum gasto registrado no Financeiro</small>}</span><a className="text-link" href="/financeiro">{car.parking.length?'Ver':'Adicionar'}</a></div>
+    {can(access,'financeiro')&&<div className="home-row"><span className="home-ico">P</span><span className="home-grow"><b>Estacionamento e pedágios</b>{car.parking.length?<small>{car.parking.map(p=>`${p.name}${p.value!==null?` ${money(p.value)}`:''}${p.day?` · dia ${p.day}`:''}`).join(' · ')}</small>:<small>Nenhum gasto registrado no Financeiro</small>}</span><a className="text-link" href="/financeiro">{car.parking.length?'Ver':'Adicionar'}</a></div>}
     <div className="home-row"><span className="home-ico">🔧</span><span className="home-grow"><b>Manutenção</b><small>{car.mileage?`${car.mileage.toLocaleString('pt-BR')} mi · `:''}{car.maintenance?`última: ${car.maintenance.title} em ${fullDate(car.maintenance.date)}`:'nenhuma revisão registrada'}</small></span><a className="text-link" href="/minhas-informacoes">{car.maintenance?'Ver':'Adicionar'}</a></div>
    </div>
   </section>
+  </>}
  </div>;
 }

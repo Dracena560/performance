@@ -1,3 +1,4 @@
+import { can, type Access, type ModuleId } from '@/lib/access';
 import { BookHeart, Dog, HeartPulse, LayoutDashboard, Trophy, UserRound, Wallet } from 'lucide-react';
 
 /** [key, label, Icon, compact label] — the compact label is used by the floating tab bar. */
@@ -10,6 +11,11 @@ export const siteNavigation = [
   ['diario', 'Diário', BookHeart, 'Diário'],
   ['minhas-informacoes', 'Minhas informações', UserRound, 'Perfil'],
 ] as const;
+
+/** Modules shown inside Minhas informações. */
+export const informationModules: ModuleId[] = ['saude', 'carro', 'financeiro', 'viagens', 'trabalho', 'documentos'];
+/** Whether someone may open a menu item; Hoje only shows the cards they may see. */
+export const canOpen = (access: Access, key: NavigationKey) => key === 'hoje' || (key === 'minhas-informacoes' ? can(access, ...informationModules) : can(access, key));
 
 export type NavigationKey = (typeof siteNavigation)[number][0];
 

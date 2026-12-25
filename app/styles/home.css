@@ -107,3 +107,6 @@
 .home-calendars{margin-bottom:var(--s-3)}
 
 .home-stack-inner.single{grid-template-rows:1fr}
+
+/* A guest may see only one of the two cards. */
+.home-top>:only-child{grid-column:1/-1}

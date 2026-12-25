@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isTrustedCallback, issueAuthorizationCode } from '@/lib/mcp-oauth';
+import { mcpAccess } from '@/lib/session';
 import { supabase } from '@/lib/supabase/server';
 
 function escapeHtml(value: string) { return value.replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]!)); }
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
   if (!input) return new NextResponse('Solicitação OAuth inválida.', { status: 400 });
   const user = await currentUser();
   if (!user) return NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(request.url)}`, request.url));
-  if (user.id !== process.env.HEALTH_GPT_USER_ID) return new NextResponse('Esta conta não tem acesso a esta integração.', { status: 403 });
+  if (!(await mcpAccess(user.id))) return new NextResponse('Esta conta não tem acesso a esta integração.', { status: 403 });
   // Claude/ChatGPT reconnecting while logged in: no consent click. Other callbacks still see the screen.
   if (isTrustedCallback(input.redirectUri)) return redirectWithCode(user.id, input);
   const hidden = [
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
     ['code_challenge', input.codeChallenge],
     ['code_challenge_method', 'S256'],
   ].map(([name, value]) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`).join('');
-  return new NextResponse(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Conectar Painel do Felipe</title><style>body{font-family:system-ui;background:#101417;color:#f7f7f7;max-width:560px;margin:10vh auto;padding:24px}main{background:#1b2124;border-radius:16px;padding:32px}button{background:#fff;color:#111;border:0;border-radius:10px;padding:12px 18px;font-weight:700;font-size:16px}p{line-height:1.5;color:#c8d0d5}</style></head><body><main><h1>Conectar Painel do Felipe</h1><p>Você está permitindo que o ChatGPT registre e consulte os seus dados de saúde neste dashboard.</p><form method="post">${hidden}<button type="submit">Autorizar conexão</button></form></main></body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+  return new NextResponse(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Conectar Painel do Felipe</title><style>body{font-family:system-ui;background:#101417;color:#f7f7f7;max-width:560px;margin:10vh auto;padding:24px}main{background:#1b2124;border-radius:16px;padding:32px}button{background:#fff;color:#111;border:0;border-radius:10px;padding:12px 18px;font-weight:700;font-size:16px}p{line-height:1.5;color:#c8d0d5}</style></head><body><main><h1>Conectar Painel do Felipe</h1><p>Você está permitindo que este aplicativo consulte e registre dados deste painel, somente nas áreas liberadas para a sua conta.</p><form method="post">${hidden}<button type="submit">Autorizar conexão</button></form></main></body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 
 export async function POST(request: Request) {
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
   const input = fields(params);
   if (!input) return new NextResponse('Solicitação OAuth inválida.', { status: 400 });
   const user = await currentUser();
-  if (!user || user.id !== process.env.HEALTH_GPT_USER_ID) return new NextResponse('Sessão inválida.', { status: 401 });
+  if (!user || !(await mcpAccess(user.id))) return new NextResponse('Sessão inválida.', { status: 401 });
   return redirectWithCode(user.id, input);
 }
 
