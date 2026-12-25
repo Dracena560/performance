@@ -15,3 +15,14 @@ type Login={id:string;email?:string;app_metadata?:unknown;last_sign_in_at?:strin
 export function peopleFrom(users:Login[],ownerId:string):Person[]{
  return users.flatMap(user=>{const grant=user.id===ownerId?null:readGrant(user.app_metadata);return grant?[{...grant,id:user.id,email:user.email??'',lastSignIn:user.last_sign_in_at??null}]:[];}).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
 }
+
+/** Why Supabase refused to create a login, in words the owner can act on; unknown reasons keep Supabase's own text. */
+export function createProblem(error:{code?:string;status?:number;message?:string}){
+ const {code='',status,message=''}=error;
+ if(code==='email_exists'||code==='user_already_exists')return 'Já existe uma conta com este e-mail.';
+ if(code==='weak_password')return 'O Supabase recusou esta senha por ser fraca. Use uma mais longa e variada.';
+ if(code==='email_address_invalid')return 'O Supabase não aceitou este e-mail. Confira se está certo.';
+ if(status===429)return 'Muitas tentativas. Espere alguns minutos.';
+ if(/database error/i.test(message))return `O banco de dados recusou a criação da conta. Detalhe: ${message.slice(0,200)}${code?` (${code})`:''}`;
+ return `Não foi possível criar o acesso. Detalhe: ${[message.slice(0,200),code,status].filter(Boolean).join(' · ')||'sem resposta do Supabase'}`;
+}

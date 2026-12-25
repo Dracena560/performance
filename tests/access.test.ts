@@ -9,7 +9,7 @@ import { readDog } from '../lib/dog';
 import { homeDashboard,upcomingDates } from '../lib/home';
 import { issueAccessToken } from '../lib/mcp-oauth';
 import { callTool,toolList,toolsFor } from '../lib/mcp-tools';
-import { peopleFrom } from '../lib/people';
+import { createProblem,peopleFrom } from '../lib/people';
 import { readSettings,defaultSettings } from '../lib/settings';
 import { resources } from '../lib/site-crud';
 
@@ -68,6 +68,11 @@ test('documents and own details stay with whom they belong to',()=>{
 });
 test('only authorised logins are listed as people',()=>{
  assert.deepEqual(peopleFrom([{id:OWNER,app_metadata:{panel:{name:'Dono',site:[],mcp:[]}}},{id:STRANGER,email:'x@example.com'},{id:GUEST,email:'ana@example.com',app_metadata:{panel:{name:'Ana',site:['caju'],mcp:[]}}}],OWNER).map(p=>p.id),[GUEST]);
+});
+test('a refused login says why',()=>{
+ assert.match(createProblem({code:'email_exists',status:422}),/Já existe/);
+ assert.match(createProblem({code:'unexpected_failure',status:500,message:'Database error creating new user'}),/banco de dados.*Database error creating new user.*unexpected_failure/);
+ assert.match(createProblem({status:403,message:'User not allowed'}),/User not allowed · 403/);
 });
 
 const files=(dir:string):string[]=>readdirSync(dir).flatMap(f=>{const p=join(dir,f);return statSync(p).isDirectory()?files(p):[p];});
