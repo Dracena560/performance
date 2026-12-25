@@ -3,10 +3,15 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowUpRight, CalendarDays, Car, Check, Copy, Link2, Trophy, Wallet } from 'lucide-react';
 import { createCalendarFeed } from '@/app/actions';
-import type { HomeDashboardData } from '@/lib/home';
+import type { HomeDashboardData,UpcomingDates } from '@/lib/home';
+import { dateAreas } from '@/lib/life';
 import { flag } from '@/lib/tennis-league';
 import { can } from '@/lib/access';
-import { useAccess } from './settings-context';
+import Link from 'next/link';
+import { useAccess,useSettings } from './settings-context';
+import { canOpen,siteNavigation } from './site-navigation';
+import { useLang } from './i18n';
+import type { MessageKey } from '@/lib/i18n';
 import { AssistantBox } from './assistant-box';
 
 const money=(value:number|null|undefined)=>value===null||value===undefined?'—':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'GBP'}).format(value);
@@ -94,15 +99,36 @@ export function HomeDashboard({data,feedToken,name,greeting,demo=false}:{data:Ho
   </>}
 
   {can(access,'carro')&&<>
-  <div className="home-section-title"><h2><Car size={20}/>Carro{car.model?` · ${car.model}`:''}{car.registration?` ${car.registration}`:''}</h2><a className="text-link" href="/minhas-informacoes">Abrir Carro <ArrowUpRight size={14}/></a></div>
+  <div className="home-section-title"><h2><Car size={20}/>Carro{car.model?` · ${car.model}`:''}{car.registration?` ${car.registration}`:''}</h2><a className="text-link" href="/carro">Abrir Carro <ArrowUpRight size={14}/></a></div>
   <section className="panel home-card" style={{['--home-tint' as string]:'var(--sys-orange)'}} aria-label="Carro">
    <div className="home-rings">{car.checks.map(c=><Ring key={c.key} days={c.days} label={c.label} date={c.date} detail={c.detail}/>)}</div>
    <div className="home-car-rows">
     <div className="home-row"><span className="home-ico">£</span><span className="home-grow"><b>Financiamento</b>{car.financing?<><span className="home-bar"><i style={{width:`${Math.round(car.financing.paid/car.financing.term*100)}%`,background:'var(--tint-finance)'}}/></span><small>{car.financing.paid} de {car.financing.term} parcelas{car.financing.next?` · próxima ${dayLabel(car.financing.next,data.today)}`:''}{car.financing.instalment?` · ${money(car.financing.instalment)}`:''}</small></>:<small>Sem financiamento cadastrado</small>}</span></div>
     {can(access,'financeiro')&&<div className="home-row"><span className="home-ico">P</span><span className="home-grow"><b>Estacionamento e pedágios</b>{car.parking.length?<small>{car.parking.map(p=>`${p.name}${p.value!==null?` ${money(p.value)}`:''}${p.day?` · dia ${p.day}`:''}`).join(' · ')}</small>:<small>Nenhum gasto registrado no Financeiro</small>}</span><a className="text-link" href="/financeiro">{car.parking.length?'Ver':'Adicionar'}</a></div>}
-    <div className="home-row"><span className="home-ico">🔧</span><span className="home-grow"><b>Manutenção</b><small>{car.mileage?`${car.mileage.toLocaleString('pt-BR')} mi · `:''}{car.maintenance?`última: ${car.maintenance.title} em ${fullDate(car.maintenance.date)}`:'nenhuma revisão registrada'}</small></span><a className="text-link" href="/minhas-informacoes">{car.maintenance?'Ver':'Adicionar'}</a></div>
+    <div className="home-row"><span className="home-ico">🔧</span><span className="home-grow"><b>Manutenção</b><small>{car.mileage?`${car.mileage.toLocaleString('pt-BR')} mi · `:''}{car.maintenance?`última: ${car.maintenance.title} em ${fullDate(car.maintenance.date)}`:'nenhuma revisão registrada'}</small></span><a className="text-link" href="/carro">{car.maintenance?'Ver':'Adicionar'}</a></div>
    </div>
   </section>
   </>}
+ </div>;
+}
+
+/** Hoje of a guest: next bills, next dates and a card for every area they may open. The agenda is the owner's. */
+export function GuestHome({data,name,greeting}:{data:UpcomingDates;name:string;greeting:string}){
+ const access=useAccess(),hidden=useSettings().menu.hidden as string[],{t}=useLang();
+ const items=siteNavigation.filter(([key])=>key!=='hoje'&&canOpen(access,key)&&!hidden.includes(key));
+ const areaName=(area:string)=>dateAreas.find(([id])=>id===area)?.[1]??'';
+ return <div className="home-dashboard">
+  <div className="page-heading"><div><h1>{greeting}, {name}</h1><p>{new Intl.DateTimeFormat('pt-BR',{dateStyle:'full',timeZone:'UTC'}).format(new Date(data.today+'T12:00:00Z'))}</p></div></div>
+  <div className="home-top home-guest">
+   {can(access,'financeiro')&&<section className="panel home-card" style={{['--home-tint' as string]:'var(--tint-finance)'}} aria-labelledby="home-bills">
+    <div className="home-card-head"><h2 id="home-bills"><Wallet size={18}/>Próximas contas</h2><Link className="text-link" href="/financeiro">Financeiro <ArrowUpRight size={14}/></Link></div>
+    <ScrollList count={data.bills.length}>{data.bills.map(b=><Row key={b.id} date={b.date} today={data.today} title={b.name} detail={b.source} right={b.amount?<b>{b.amount}</b>:undefined}/>)}{!data.bills.length&&<li className="field-help home-empty">Nenhuma conta nos próximos 30 dias.</li>}</ScrollList>
+   </section>}
+   <section className="panel home-card" style={{['--home-tint' as string]:'var(--sys-indigo)'}} aria-labelledby="home-dates">
+    <div className="home-card-head"><h2 id="home-dates"><CalendarDays size={18}/>Próximas datas importantes</h2></div>
+    <ScrollList count={data.dates.length}>{data.dates.map(d=><Row key={d.id} date={d.date} today={data.today} title={d.name} detail={areaName(d.area)}/>)}{!data.dates.length&&<li className="field-help home-empty">Nenhuma data cadastrada.</li>}</ScrollList>
+   </section>
+  </div>
+  <nav className="home-areas" aria-label={t('shell.sections')}>{items.map(([key,,Icon,help])=><Link key={key} href={`/${key}`} className="panel"><span className="information-icon"><Icon strokeWidth={1.9} aria-hidden/></span><span><strong>{t(`nav.${key}` as MessageKey)}</strong><small>{help}</small></span></Link>)}</nav>
  </div>;
 }

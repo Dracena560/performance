@@ -70,6 +70,10 @@
 .empty.compact{min-height:180px;padding:var(--s-6)}
 
 /* Disclosure cards (Minhas informações) ---------------------------------- */
+.skeleton{height:180px;margin-bottom:var(--s-4);border-radius:var(--r-lg);background:var(--fill-4);animation:skeleton 1.2s ease-in-out infinite alternate}
+.skeleton-title{height:40px;width:min(280px,60%)}
+@keyframes skeleton{to{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.skeleton{animation:none}}
 .information-sections{display:grid;gap:var(--s-4)}
 .information-card{background:var(--bg-2);border-radius:var(--r-lg);box-shadow:var(--shadow-1);overflow:hidden}
 .information-card>summary{display:flex;align-items:center;gap:var(--s-4);padding:var(--s-5) var(--s-6);min-height:var(--hit);transition:background-color var(--dur-fast)}

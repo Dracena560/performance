@@ -1,23 +1,26 @@
 import { can, type Access, type ModuleId } from '@/lib/access';
-import { BookHeart, Dog, HeartPulse, LayoutDashboard, Trophy, UserRound, Wallet } from 'lucide-react';
+import { BookHeart, Briefcase, BriefcaseBusiness, Car, Dog, HeartPulse, LayoutDashboard, Plane, Trophy, UserRound, Wallet } from 'lucide-react';
 
-/** [key, label, Icon, compact label] — the compact label is used by the floating tab bar. */
+/** [key, label, Icon, what it holds]. Each item has the information and the settings of its area. */
 export const siteNavigation = [
-  ['hoje', 'Hoje', LayoutDashboard, 'Hoje'],
-  ['saude', 'Saúde', HeartPulse, 'Saúde'],
-  ['financeiro', 'Financeiro', Wallet, 'Finanças'],
-  ['tenis', 'Tênis', Trophy, 'Tênis'],
-  ['caju', 'Caju', Dog, 'Caju'],
-  ['diario', 'Diário', BookHeart, 'Diário'],
-  ['minhas-informacoes', 'Minhas informações', UserRound, 'Perfil'],
+  ['hoje', 'Hoje', LayoutDashboard, 'Resumo do dia'],
+  ['saude', 'Saúde', HeartPulse, 'Alimentação, sono, exercícios e exames'],
+  ['financeiro', 'Financeiro', Wallet, 'Contas, gastos, cartão e investimentos'],
+  ['tenis', 'Tênis', Trophy, 'Partidas, liga e equipamentos'],
+  ['caju', 'Caju', Dog, 'Cuidados, ração e passeios'],
+  ['diario', 'Diário', BookHeart, 'Anotações pessoais'],
+  ['carro', 'Carro', Car, 'Seguro, MOT, financiamento e manutenção'],
+  ['minhas-informacoes', 'Minhas informações', UserRound, 'Cadastro, documentos, preferências e senha'],
+  ['viagens', 'Viagens', Plane, 'Lugares visitados e planos'],
+  ['trabalho-felipe', 'Trabalho Felipe', Briefcase, 'Contratos e documentos do emprego'],
+  ['trabalho-sara', 'Trabalho Sara', BriefcaseBusiness, 'Contratos e documentos do emprego'],
 ] as const;
 
-/** Modules shown inside Minhas informações. */
-export const informationModules: ModuleId[] = ['saude', 'carro', 'financeiro', 'viagens', 'trabalho', 'documentos'];
-/** Whether someone may open a menu item; Hoje only shows the cards they may see. */
-export const canOpen = (access: Access, key: NavigationKey) => key === 'hoje' || (key === 'minhas-informacoes' ? can(access, ...informationModules) : can(access, key));
-
 export type NavigationKey = (typeof siteNavigation)[number][0];
+
+const itemModule: Partial<Record<NavigationKey, ModuleId>> = { saude: 'saude', financeiro: 'financeiro', tenis: 'tenis', caju: 'caju', diario: 'diario', carro: 'carro', viagens: 'viagens', 'trabalho-felipe': 'trabalho', 'trabalho-sara': 'trabalho_sara' };
+/** Whether someone may open a menu item. Hoje and Minhas informações belong to whoever is signed in. */
+export const canOpen = (access: Access, key: NavigationKey) => { const module = itemModule[key]; return !module || can(access, module); };
 
 /** Health sub-pages that keep the “Saúde” item selected. */
 export const healthSections = ['alimentacao', 'exercicios', 'sono', 'exames', 'metas', 'registros', 'agua'] as const;
@@ -26,13 +29,12 @@ export function activeNavigation(pathOrView: string): NavigationKey {
   const key = pathOrView.replace(/^\//, '').split(/[/?#]/)[0];
   if (key === '' || key === 'demo') return 'hoje';
   if ((healthSections as readonly string[]).includes(key)) return 'saude';
-  if (key === 'viagens' || key === 'perfil') return 'minhas-informacoes';
-  if (key === 'financeiro') return 'financeiro';
+  if (key === 'perfil') return 'minhas-informacoes';
   return (siteNavigation.find(([k]) => k === key)?.[0] ?? 'hoje');
 }
 
 /** Private routes that have a fictitious counterpart under /demo. */
-export const demoRoutes = ['saude', 'tenis', 'tenis/liga', 'financeiro', 'financeiro/investimentos', 'minhas-informacoes', 'sono', 'exercicios', 'exames', 'caju', 'configuracoes', 'diario', 'viagens', 'registros', 'alimentacao', 'metas', 'agua'] as const;
+export const demoRoutes = ['saude', 'tenis', 'tenis/liga', 'financeiro', 'financeiro/investimentos', 'minhas-informacoes', 'sono', 'exercicios', 'exames', 'caju', 'configuracoes', 'diario', 'carro', 'viagens', 'trabalho-felipe', 'trabalho-sara', 'registros', 'alimentacao', 'metas', 'agua'] as const;
 
 /** Maps a private path (e.g. "/sono?date=…") to its demo page, or null when there is none. */
 export function demoPath(path: string): string | null {
@@ -52,6 +54,5 @@ export function parentScreen(pathname: string): { key: NavigationKey; label: str
   if ((healthSections as readonly string[]).includes(first)) return { key: 'saude', label: 'Saúde' };
   if (first === 'financeiro' && second) return { key: 'financeiro', label: 'Financeiro' };
   if (first === 'tenis' && second) return { key: 'tenis', label: 'Tênis' };
-  if (first === 'viagens' || first === 'perfil') return { key: 'minhas-informacoes', label: 'Minhas informações' };
   return null;
 }

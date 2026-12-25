@@ -257,3 +257,11 @@
 .job-form{display:grid;gap:var(--s-4)}
 .job-add{justify-self:start}
 @media (max-width:760px){.job-sections{columns:1}.job-card{padding:var(--s-4)}.job-form .document-fields{grid-template-columns:1fr}}
+
+/* Cards at the end of an area's page. */
+.area-extras{margin-top:var(--s-4)}
+.information-sections>.area-extras{margin-top:0}
+.information-card.tint-person{--card-tint:var(--accent)}
+.information-card.tint-settings{--card-tint:var(--sys-gray,#8e8e93)}
+.information-body .document-notes{margin-top:var(--s-4)}
+.settings-page.embedded{display:grid;gap:var(--s-4)}

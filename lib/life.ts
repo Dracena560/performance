@@ -22,9 +22,23 @@ export const billSchema=z.object({id:z.string().min(1).max(100),name:z.string().
 export const billsSchema=z.array(billSchema).max(100);
 export type Bill=z.infer<typeof billSchema>;
 export const defaultBills:Bill[]=['Energia','Gás','Água','Internet','Council Tax'].map((name,i)=>({id:`bill-${i}`,name,site:'',value:null,currency:'GBP',date:'',monthly:true,notes:''}));
-export const deadlineSchema=z.object({id:z.string().min(1).max(100),name:z.string().min(1).max(200),kind:z.enum(['Documento','Visto','Passaporte','Garantia','Assinatura','Consulta','Outro']),number:z.string().max(100),issued:dateValue,date:dateValue,url:siteValue,notes:z.string().max(5000)});
+/** Where a document or date is shown. `pessoal` is Minhas informações of whoever registered it. */
+export const dateAreas=[['pessoal','Minhas informações'],['saude','Saúde'],['financeiro','Financeiro'],['tenis','Tênis'],['caju','Caju'],['carro','Carro'],['viagens','Viagens'],['trabalho','Trabalho Felipe'],['trabalho_sara','Trabalho Sara']] as const;
+export type DateArea=(typeof dateAreas)[number][0];
+export const deadlineSchema=z.object({area:z.enum(dateAreas.map(([id])=>id) as [DateArea,...DateArea[]]).optional(),id:z.string().min(1).max(100),name:z.string().min(1).max(200),kind:z.enum(['Documento','Visto','Passaporte','Garantia','Assinatura','Consulta','Outro']),number:z.string().max(100),issued:dateValue,date:dateValue,url:siteValue,notes:z.string().max(5000)});
 export const datesSchema=z.array(deadlineSchema).max(300);
 export type Deadline=z.infer<typeof deadlineSchema>;
+/** Area of a date; the ones saved before areas existed are sorted by what they are. */
+export function dateArea(d:Pick<Deadline,'area'|'name'|'kind'>):DateArea{
+ if(d.area)return d.area;const name=d.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ if(/\b(mot|road tax|vehicle tax|ved|permit|carro|eclipse|estacionamento)\b/.test(name))return 'carro';
+ if(/\b(caju|vacina do cachorro|pet)\b/.test(name))return 'caju';
+ if(d.kind==='Consulta')return 'saude';
+ if(d.kind==='Garantia'||d.kind==='Assinatura')return 'financeiro';
+ return 'pessoal';
+}
+/** One area's documents and dates, from a profile already limited to what the person may see. */
+export function datesOfArea(value:unknown,area:DateArea):Deadline[]{const parsed=datesSchema.safeParse(value??[]);return parsed.success?parsed.data.filter(d=>dateArea(d)===area).map(d=>({...d,area})):[];}
 export const preferenceGroups={Comida:['Favoritas','Não gosta'],Viagem:['Tipo de hotel','Cidades','Clima','Atividades'],Restaurantes:['Tipos','Preço','Ambiente']} as const;
 export const seriesRatingSchema=z.union([z.number().min(0).max(10),z.string().trim().min(1).max(200).refine(value=>{const match=value.match(/^(\d+(?:[.,]\d+)?)\s*(?:[–—-]\s*(\d+(?:[.,]\d+)?))?(?:\s*,\s*[^\d].*)?$/);if(!match)return false;const low=Number(match[1].replace(',','.')),high=match[2]?Number(match[2].replace(',','.')):low;return low>=0&&high<=10&&high>=low;},'Use uma nota de 0 a 10 ou uma faixa, como 7–10, dependendo do episódio.')]).nullable();
 export const seriesPreferenceSchema=z.object({id:z.string().min(1).max(100),name:z.string().max(200),rating:seriesRatingSchema});

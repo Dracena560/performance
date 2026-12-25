@@ -15,6 +15,7 @@ const config=Object.values(resources) as {key?:string;table?:string}[];
 test('every profile section used by the site is an MCP resource',()=>{
  const used=new Set([...source.matchAll(/personal_[a-z_]+/g)].map(m=>m[0]).filter(k=>!/^personal_(sodium_(type|date)_|health_initialized)$/.test(k)));
  const exposed=new Set(config.map(r=>r.key));
+ used.delete('personal_people'); // guests' own part: exposed as meu_cadastro, preferencias and documentos_datas (lib/scope.ts)
  for(const key of used)assert.ok(exposed.has(key),`${key} não está em lib/site-crud.ts resources`);
 });
 test('every database table is an MCP resource',()=>{

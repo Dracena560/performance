@@ -1,8 +1,9 @@
 'use client';
+import { useEffect, useState } from 'react';
 import { ThemeToggle } from './theme-toggle';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowUpRight, ChevronLeft, HeartPulse, LayoutGrid, LogOut, Plus, RotateCw, Settings2 } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, Ellipsis, HeartPulse, LayoutGrid, LogOut, Plus, RotateCw, Settings2 } from 'lucide-react';
 import { useAccess, useSettings } from './settings-context';
 import { canOpen, demoPath, parentScreen, siteNavigation, type NavigationKey } from './site-navigation';
 import { logout } from '@/app/actions';
@@ -55,15 +56,21 @@ export function AppShell({ title, active, demo = false, onNavigate, onQuickActio
     const target = demoPath(href);
     if (target) { event.preventDefault(); event.stopPropagation(); router.push(target); }
   } : undefined;
-  const activeIndex = Math.max(0, visible.findIndex(([key]) => key === active));
-  const item = (key: NavigationKey, label: string, Icon: typeof HeartPulse, compact?: string, place: 'sidebar' | 'tabbar' = 'sidebar') => {
+  /** The tab bar fits five: the first four areas and “Mais”, which opens the rest. */
+  const tabs = visible.length > 5 ? visible.slice(0, 4) : visible, more = visible.slice(tabs.length);
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => setMoreOpen(false), [pathname]);
+  useEffect(() => { if (!moreOpen) return; const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setMoreOpen(false); }; addEventListener('keydown', close); return () => removeEventListener('keydown', close); }, [moreOpen]);
+  const inMore = more.some(([key]) => key === active);
+  const activeIndex = inMore ? tabs.length : Math.max(0, tabs.findIndex(([key]) => key === active));
+  const item = (key: NavigationKey, label: string, Icon: typeof HeartPulse, place: 'sidebar' | 'tabbar' | 'more' = 'sidebar') => {
     const isActive = key === active && !onSettings;
     const props = {
       className: isActive ? 'active' : '',
       'aria-current': isActive ? ('page' as const) : undefined,
-      onClick: onNavigate ? (event: React.MouseEvent) => { event.preventDefault(); onNavigate(key); } : undefined,
+      onClick: onNavigate ? (event: React.MouseEvent) => { event.preventDefault(); setMoreOpen(false); onNavigate(key); } : undefined,
     };
-    return <Link key={`${place}-${key}`} href={demo ? (key === 'hoje' ? '/demo' : `/demo/${key}`) : `/${key}`} {...props}><Icon size={place === 'tabbar' ? 22 : 20} strokeWidth={isActive ? 2.2 : 1.9} /><span>{navLabel(key, place === 'tabbar')}</span>{key === 'hoje' && place === 'sidebar' && <span className="nav-today" aria-hidden />}</Link>;
+    return <Link key={`${place}-${key}`} href={demo ? (key === 'hoje' ? '/demo' : `/demo/${key}`) : `/${key}`} {...props}><Icon size={place === 'sidebar' ? 20 : 22} strokeWidth={isActive ? 2.2 : 1.9} /><span>{navLabel(key, place === 'tabbar')}</span>{key === 'hoje' && place === 'sidebar' && <span className="nav-today" aria-hidden />}</Link>;
   };
   return <div className="app-shell" onClickCapture={demoLinks}>
     <aside className="sidebar glass" aria-label={t('shell.mainNav')}>
@@ -73,9 +80,9 @@ export function AppShell({ title, active, demo = false, onNavigate, onQuickActio
       </Link>
       <nav className="sidebar-nav" aria-label={t('shell.sections')}>
         <span className="nav-label">{t('shell.myPanel')}</span>
-        {visible.map(([key, label, Icon, compact]) => item(key, label, Icon, compact))}
-        <span className="nav-label">{t('shell.more')}</span>
-        <Link href={demo ? '/demo/configuracoes' : '/configuracoes'} className={onSettings ? 'active' : ''} aria-current={onSettings ? 'page' : undefined}><Settings2 size={20} strokeWidth={1.9} /><span>{t('shell.settings')}</span></Link>
+        {visible.map(([key, label, Icon]) => item(key, label, Icon))}
+        {access.owner && <><span className="nav-label">{t('shell.more')}</span>
+        <Link href={demo ? '/demo/configuracoes' : '/configuracoes'} className={onSettings ? 'active' : ''} aria-current={onSettings ? 'page' : undefined}><Settings2 size={20} strokeWidth={1.9} /><span>{t('shell.settings')}</span></Link></>}
       </nav>
       <div className="sidebar-bottom">
         <div className="profile">
@@ -98,7 +105,7 @@ export function AppShell({ title, active, demo = false, onNavigate, onQuickActio
         <span className="toolbar-note">
           <LanguageToggle />
           <ThemeToggle />
-          <Link href={demo ? '/demo/configuracoes' : '/configuracoes'} className="button icon ghost toolbar-settings" aria-label={t('shell.settings')} title={t('shell.settings')}><Settings2 size={18} /></Link>
+          {access.owner && <Link href={demo ? '/demo/configuracoes' : '/configuracoes'} className="button icon ghost toolbar-settings" aria-label={t('shell.settings')} title={t('shell.settings')}><Settings2 size={18} /></Link>}
           <button className="refresh-button" onClick={() => router.refresh()} title={t('shell.refreshTitle')}><RotateCw size={15} aria-hidden />{t('shell.refresh')}</button>
           <span className="status-pill"><span className="tiny-dot" aria-hidden /><span>{demo ? t('shell.demoData') : t('shell.privateSpace')}</span></span>
         </span>
@@ -107,10 +114,12 @@ export function AppShell({ title, active, demo = false, onNavigate, onQuickActio
       {children}
     </main>
 
-    <nav data-none={onSettings} className={`tabbar glass${onQuickAction ? ' has-fab' : ''}`} aria-label={t('shell.mainNav')} style={{ ['--i' as string]: activeIndex, ['--tabs' as string]: visible.length }}>
+    <nav data-none={onSettings} className={`tabbar glass${onQuickAction ? ' has-fab' : ''}`} aria-label={t('shell.mainNav')} style={{ ['--i' as string]: activeIndex, ['--tabs' as string]: tabs.length + (more.length ? 1 : 0) }}>
       <span className="tab-indicator" aria-hidden />
-      {visible.map(([key, label, Icon, compact]) => item(key, label, Icon, compact, 'tabbar'))}
+      {tabs.map(([key, label, Icon]) => item(key, label, Icon, 'tabbar'))}
+      {more.length > 0 && <button type="button" className={inMore && !onSettings ? 'active' : ''} aria-expanded={moreOpen} aria-controls="tabbar-more" onClick={() => setMoreOpen(open => !open)}><Ellipsis size={22} strokeWidth={1.9} /><span>{t('shell.more')}</span></button>}
     </nav>
+    {moreOpen && <><button type="button" className="tabbar-scrim" aria-label={t('shell.close')} onClick={() => setMoreOpen(false)} /><nav id="tabbar-more" className="tabbar-more glass" aria-label={t('shell.more')}>{more.map(([key, label, Icon]) => item(key, label, Icon, 'more'))}</nav></>}
     {onQuickAction && <button className="fab glass-tint glass-interactive" aria-label={quickActionLabel} title={quickActionLabel} onClick={onQuickAction}><Plus /></button>}
   </div>;
 }

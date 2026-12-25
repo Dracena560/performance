@@ -1,4 +1,4 @@
-export const minPassword=10;
+export const minPassword=8;
 /** What is wrong with a new password, or '' when it can be used. (Supabase reads at most 72 bytes.) */
 export function passwordProblem(current:string,next:string,confirm:string){
  if(!current)return 'Digite a senha atual.';

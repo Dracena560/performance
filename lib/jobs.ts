@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { dateValue } from './date-value';
 
-/** Minhas informações › Trabalho: each job with the terms of its contract and the original PDF files. */
+/** Trabalho Felipe / Trabalho Sara: each job with the terms of its contract and the original PDF files. */
 export const jobFileSchema=z.object({id:z.string().uuid(),name:z.string().trim().min(1).max(200),size:z.number().int().nonnegative(),uploadedAt:z.string().max(40)});
 export const jobSectionSchema=z.object({title:z.string().trim().min(1).max(120),items:z.array(z.tuple([z.string().trim().max(120),z.string().trim().max(3000)])).max(40)});
 export const jobSchema=z.object({
@@ -28,6 +28,10 @@ export type Job=z.infer<typeof jobSchema>;
 export type JobSection=z.infer<typeof jobSectionSchema>;
 export type JobFile=z.infer<typeof jobFileSchema>;
 export function readJobs(value:unknown):Job[]{const parsed=jobsSchema.safeParse(value??[]);return parsed.success?parsed.data:[];}
+
+/** Each person has a list of jobs, a menu item and a permission. */
+export const jobLists={felipe:{key:'personal_jobs',module:'trabalho',title:'Trabalho Felipe'},sara:{key:'personal_jobs_sara',module:'trabalho_sara',title:'Trabalho Sara'}} as const;
+export type JobOwner=keyof typeof jobLists;
 
 /** Current jobs first, then the most recent ones. */
 export const sortJobs=(jobs:Job[])=>[...jobs].sort((a,b)=>Number(!!a.end)-Number(!!b.end)||b.start.localeCompare(a.start));

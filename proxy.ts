@@ -7,7 +7,8 @@ export async function proxy(request: NextRequest) {
     getAll:()=>request.cookies.getAll(),
     setAll(values){ values.forEach(({name,value})=>request.cookies.set(name,value)); response=NextResponse.next({request}); values.forEach(({name,value,options})=>response.cookies.set(name,value,options)); }
   }});
-  await client.auth.getUser();
+  // Only renews an expired session cookie; every page and action checks the login itself (lib/session.ts).
+  await client.auth.getSession();
   return response;
 }
 export const config={matcher:['/((?!_next/static|_next/image|favicon.svg|icon.svg|images/|icon-192.png|icon-512.png|manifest.webmanifest).*)']};

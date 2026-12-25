@@ -3,10 +3,11 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { configured, supabase } from '@/lib/supabase/server';
-import { allow, allowOwner } from '@/lib/session';
-import { denied, mergeSettings, moduleIds, sectionModule, type ModuleId } from '@/lib/access';
+import { allow, allowAny, allowOwner } from '@/lib/session';
+import { denied, sectionModule, type ModuleId } from '@/lib/access';
+import { isPersonalSection, writeDatesIn, writeSection } from '@/lib/scope';
+import { dateAreas, type DateArea } from '@/lib/life';
 import { eventSchema, foodSchema, itemSchema, targetSchema, dayTypes, localDate, profileTargetKeys, type EventInput } from '@/lib/domain';
-import type { Settings } from '@/lib/settings';
 import { diarySchema } from '@/lib/diary-fields';
 /** The owner's data, for whoever has one of these modules. */
 async function context(...modules:ModuleId[]){const {db,userId,access}=await allow(...modules);return {db,user:{id:userId},access};}
@@ -85,17 +86,17 @@ async function mergeProfileSection(patch:Record<string,unknown>,...modules:Modul
  const session=await context(...modules);const userId=session.user.id;const db=session.db;
  for(let attempt=0;attempt<4;attempt++){
   const current=await db.from('health_profiles').select('profile,updated_at').eq('user_id',userId).maybeSingle();check(current.error);
-  const profile:Record<string,unknown>={...(current.data?.profile??{}),...patch};
-  if(patch.personal_settings)profile.personal_settings=mergeSettings(current.data?.profile?.personal_settings,patch.personal_settings as Settings,session.access);
+  const profile={...(current.data?.profile??{}),...patch};
   if(!current.data){const added=await db.from('health_profiles').upsert({user_id:userId,profile},{onConflict:'user_id',ignoreDuplicates:true}).select('user_id');check(added.error);if(added.data?.length){revalidatePath('/','layout');return;}}
   else {const updated=await db.from('health_profiles').update({profile,updated_at:new Date().toISOString()}).eq('user_id',userId).eq('updated_at',current.data.updated_at).select('user_id');check(updated.error);if(updated.data?.length){revalidatePath('/','layout');return;}}
  }
  throw new Error('Os dados foram alterados em outra tela. Atualize e tente novamente.');
 }
 export async function savePersonalSection(section:unknown,input:unknown){
- const key=z.enum(['finance','trips','car','bills','dates','preferences','tennis','credit_card','tennis_league','exams','dog','settings','holdings','assets','food_units','bank_accounts']).parse(section);
+ const key=z.enum(['finance','trips','car','bills','preferences','me','tennis','credit_card','tennis_league','exams','dog','settings','holdings','assets','food_units','bank_accounts']).parse(section);
  const {financeSchema,tripSchema,carSchema}=await import('@/lib/personal');
- const {billsSchema,datesSchema,preferencesSchema}=await import('@/lib/life');
+ const {personSchema}=await import('@/lib/person');
+ const {billsSchema,preferencesSchema}=await import('@/lib/life');
  const {tennisProfileSchema}=await import('@/lib/tennis-club');
  const {creditCardSchema}=await import('@/lib/credit-card');
  const {tennisLeagueSchema}=await import('@/lib/tennis-league');
@@ -106,11 +107,19 @@ export async function savePersonalSection(section:unknown,input:unknown){
  const {assetsSchema}=await import('@/lib/assets');
  const {foodUnitsSchema}=await import('@/lib/food-units');
  const {bankAccountsSchema}=await import('@/lib/bank-accounts');
- const value=key==='bank_accounts'?bankAccountsSchema.parse(input):key==='food_units'?foodUnitsSchema.parse(input):key==='assets'?assetsSchema.parse(input):key==='holdings'?holdingsSchema.parse(input):key==='settings'?settingsSchema.parse(input):key==='exams'?examsSchema.parse(input):key==='dog'?dogSchema.parse(input):key==='tennis_league'?tennisLeagueSchema.parse(input):key==='credit_card'?creditCardSchema.parse(input):key==='tennis'?tennisProfileSchema.parse(input):key==='bills'?billsSchema.parse(input):key==='dates'?datesSchema.parse(input):key==='preferences'?preferencesSchema.parse(input):key==='finance'?financeSchema.parse(input):key==='trips'?z.array(tripSchema).max(1000).parse(input):carSchema.parse(input);
+ const value=key==='bank_accounts'?bankAccountsSchema.parse(input):key==='food_units'?foodUnitsSchema.parse(input):key==='assets'?assetsSchema.parse(input):key==='holdings'?holdingsSchema.parse(input):key==='settings'?settingsSchema.parse(input):key==='exams'?examsSchema.parse(input):key==='dog'?dogSchema.parse(input):key==='tennis_league'?tennisLeagueSchema.parse(input):key==='credit_card'?creditCardSchema.parse(input):key==='tennis'?tennisProfileSchema.parse(input):key==='bills'?billsSchema.parse(input):key==='me'?personSchema.parse(input):key==='preferences'?preferencesSchema.parse(input):key==='finance'?financeSchema.parse(input):key==='trips'?z.array(tripSchema).max(1000).parse(input):carSchema.parse(input);
  
- // Settings are checked part by part when merged; every other section belongs to one module.
- const module=sectionModule['personal_'+key];if(!module)throw new Error(denied);
- await mergeProfileSection({['personal_'+key]:value},...(key==='settings'?moduleIds:[module]));return true;
+ const stored='personal_'+key;
+ // The person's own part (settings are checked area by area); every other section belongs to one module.
+ if(isPersonalSection(stored)){const {db,userId,access}=await allowAny();const {updateProfile}=await import('@/lib/profile-store');await updateProfile(db,userId,profile=>writeSection(profile,stored,value,access));revalidatePath('/','layout');return true;}
+ const module=sectionModule[stored];if(!module)throw new Error(denied);
+ await mergeProfileSection({[stored]:value},module);return true;
+}
+
+/** Documents and dates of one area's page. */
+export async function saveAreaDates(area:unknown,items:unknown){
+ const place=z.enum(dateAreas.map(([id])=>id) as [DateArea,...DateArea[]]).parse(area),{db,userId,access}=await allowAny();const {updateProfile}=await import('@/lib/profile-store');
+ await updateProfile(db,userId,profile=>writeDatesIn(profile,access,place,items));revalidatePath('/','layout');return true;
 }
 
 /** Saves one of Caju's meals or activities (the Registrar form and the Caju page). */

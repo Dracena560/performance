@@ -1,14 +1,11 @@
-import { personalData } from '@/lib/personal-data';
-import { JobsSection } from '@/components/jobs-section';
-import { readJobs } from '@/lib/jobs';
-import { LifeInformation } from '@/components/life-information';
-import { CarInformation } from '@/components/car-information';
-import { FinanceDashboard,TravelDashboard } from '@/components/personal-dashboard';
-import { HeartPulse,Car,Wallet,Plane,ChevronDown } from 'lucide-react';
-import { HealthProfile } from '@/components/health-profile';
 import { AppFrame } from '@/components/app-frame';
-import { can } from '@/lib/access';
-import { requireModule } from '@/lib/session';
-import { informationModules } from '@/components/site-navigation';
+import { MyInformation } from '@/components/my-information';
+import { personalData } from '@/lib/personal-data';
+import { requireViewer } from '@/lib/session';
+import { readSettings } from '@/lib/settings';
 export const dynamic='force-dynamic';
-export default async function Page(){const {db,userId:healthUser,access}=await requireModule(...informationModules);const personal=await personalData();const measurements=can(access,'saude')?await db.from('health_records').select('recorded_on,payload,source').eq('user_id',healthUser).eq('category','body_metrics').order('recorded_on',{ascending:false}).limit(1):{data:[],error:null};if(measurements.error)throw new Error('Não foi possível carregar suas informações. Tente atualizar.');return <AppFrame title="Minhas informações"><div className="content"><div className="page-heading"><div><span className="eyebrow">DADOS PRIVADOS</span><h1>Minhas informações</h1><p>Saúde, carro e finanças. Seus detalhes organizados em um só lugar.</p></div></div><div className="information-sections">{can(access,'saude')&&<details className="information-card tint-health"><summary><span className="information-icon"><HeartPulse strokeWidth={1.9} aria-hidden="true"/></span><span><strong>Saúde</strong><small>Perfil, medidas corporais e histórico de saúde</small></span><ChevronDown className="expand-arrow" size={20} strokeWidth={1.9} aria-hidden="true"/></summary><div className="information-body"><HealthProfile initial={personal} measurements={measurements.data?.[0]??null}/></div></details>}{can(access,'carro')&&<details className="information-card car-information-card"><summary><span className="information-icon"><Car strokeWidth={1.9} aria-hidden="true"/></span><span><strong>Carro</strong><small>Seu Eclipse Cross, documentos e carros anteriores</small></span><ChevronDown className="expand-arrow" size={20} strokeWidth={1.9} aria-hidden="true"/></summary><div className="information-body"><CarInformation initial={personal.personal_car}/></div></details>}{can(access,'financeiro')&&<details className="information-card tint-finance"><summary><span className="information-icon"><Wallet strokeWidth={1.9} aria-hidden="true"/></span><span><strong>Financeiro</strong><small>Planejamento, despesas e formas de pagamento</small></span><ChevronDown className="expand-arrow" size={20} strokeWidth={1.9} aria-hidden="true"/></summary><div className="information-body"><FinanceDashboard initial={personal.personal_finance} headingLevel="h2"/></div></details>}{can(access,'viagens')&&<details className="information-card tint-travel"><summary><span className="information-icon"><Plane strokeWidth={1.9} aria-hidden="true"/></span><span><strong>Viagens</strong><small>Lugares visitados, notas e lembranças</small></span><ChevronDown className="expand-arrow" size={20} strokeWidth={1.9} aria-hidden="true"/></summary><div className="information-body"><TravelDashboard initial={personal.personal_trips} headingLevel="h2"/></div></details>}{can(access,'trabalho')&&<JobsSection initial={readJobs(personal.personal_jobs)}/>}<LifeInformation profile={personal}/></div></div></AppFrame>}
+/** Open to everyone signed in: each person sees only their own details here. */
+export default async function Page(){
+ const {access}=await requireViewer(),profile=await personalData();
+ return <AppFrame title="Minhas informações"><div className="content"><MyInformation profile={{personal_me:profile.personal_me,personal_dates:profile.personal_dates,personal_preferences:profile.personal_preferences}} name={access.owner?readSettings(profile.personal_settings).profile.name||'Felipe':access.name}/></div></AppFrame>;
+}

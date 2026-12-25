@@ -5,7 +5,7 @@ import { changePassword,type PasswordState } from '@/app/password-actions';
 import { minPassword,passwordProblem } from '@/lib/password';
 import { Button } from './ui/button';
 
-/** Configurações › Senha. The fields go straight to the server and are cleared once the password changes. */
+/** Minhas informações › Senha. The fields go straight to the server and are cleared once the password changes. */
 export function PasswordForm({demo=false}:{demo?:boolean}){
  const [state,action,pending]=useActionState<PasswordState,FormData>(changePassword,{error:'',done:''}),[local,setLocal]=useState(''),[show,setShow]=useState(false);
  const form=useRef<HTMLFormElement>(null);

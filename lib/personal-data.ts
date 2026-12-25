@@ -1,14 +1,12 @@
-import { scopeProfile } from './access';
-import { requireViewer } from './session';
+import { scopeProfile } from './scope';
+import { requireViewer,storedProfile } from './session';
 import { updateProfile } from './profile-store';
 import { investmentsSchema } from './investments';
 import { priceInPounds } from './investment-fx';
 import { cleanPreferences } from './life';
 /** The stored profile, without the sections the signed-in person may not see. */
 export async function personalData(){
- const {db,userId,access}=await requireViewer();
- const result=await db.from('health_profiles').select('profile').eq('user_id',userId).maybeSingle();if(result.error)throw new Error('Não foi possível carregar seus dados.');
- const profile=result.data?.profile??{};
+ const viewer=await requireViewer(),{db,userId,access}=viewer,profile=await storedProfile(viewer);
  const parsed=investmentsSchema.safeParse(profile.personal_investments??[]);
  const upgrades=new Map<string,{before:string;after:any}>();
  if(parsed.success)await Promise.all(parsed.data.filter(s=>s.items.some(i=>!i.asset_type||(i.currency!=='GBP'&&!i.fx))).map(async snapshot=>{try{upgrades.set(snapshot.id,{before:JSON.stringify(snapshot),after:await priceInPounds(snapshot)});}catch{/* Keep original data visible with a missing-rate notice; retry on next visit. */}}));

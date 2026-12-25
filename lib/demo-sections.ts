@@ -170,6 +170,7 @@ export function demoDates():Deadline[]{
   {id:'demo-date-3',name:'Carteira de motorista (exemplo)',kind:'Documento',number:'DL-00042',issued:'2016-07-01',date:shiftDate(today,6),url:'',notes:'Troca de endereço pendente.'},
   {id:'demo-date-4',name:'Dentista (exemplo)',kind:'Consulta',number:'',issued:'',date:shiftDate(today,2),url:'',notes:'Limpeza semestral.'},
   {id:'demo-date-5',name:'Garantia do notebook (exemplo)',kind:'Garantia',number:'GAR-777',issued:'2024-10-01',date:shiftDate(today,-3),url:'',notes:'Já venceu; avaliar extensão.'},
+  {id:'demo-date-7',name:'MOT (exemplo)',kind:'Outro',number:'',issued:'',date:shiftDate(today,62),url:'',notes:'Agendar com um mês de antecedência.'},
   {id:'demo-date-6',name:'Assinatura anual de software (exemplo)',kind:'Assinatura',number:'',issued:'',date:shiftDate(today,75),url:'https://example.com/assinatura',notes:''}
  ]);
 }
@@ -186,6 +187,8 @@ export function demoPreferences():Preferences{
 export function demoProfile():Record<string,unknown>{
  return {
   personal_health_initialized:true,
+  personal_me:{fullName:'Pessoa Exemplo',nationality:'Brasileira',phone:'+44 7000 000000',email:'pessoa@example.com',address:'1 Example Street, Londres',emergencyName:'Contato Exemplo',emergencyPhone:'+44 7000 000001'},
+  personal_jobs_sara:[{id:'demo-job-2',employer:'Estúdio Exemplo Ltd',role:'Designer (exemplo)',band:'',start:'2025-03-03',salary:36000,currency:'GBP',hours:'40 h por semana',place:'Londres',issued:'2025-02-10',sections:[{title:'Férias',items:[['Por ano','28 dias']]}],notes:'Dados fictícios.'}],
   personal_jobs:[{id:'demo-job',employer:'Empresa Exemplo Ltd',role:'Analista (exemplo)',band:'Nível 2',start:'2024-02-05',salary:40000,currency:'GBP',hours:'37,5 h por semana',place:'Londres',issued:'2024-01-10',sections:[
    {title:'Férias',items:[['Por ano','25 dias'],['Feriados','8 dias']]},
    {title:'Aviso prévio',items:[['Até 5 anos de casa','4 semanas'],['Depois de 5 anos','1 semana por ano trabalhado']]},

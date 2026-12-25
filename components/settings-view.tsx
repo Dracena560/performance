@@ -1,13 +1,13 @@
 'use client';
-import {useEffect,useMemo,useState} from 'react';
+import {createContext,useContext,useEffect,useMemo,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
-import {ArrowDown,ArrowUp,Bell,BookHeart,Brain,Database,Dog,Download,Droplets,Dumbbell,Eye,EyeOff,KeyRound,Pill,Plus,RotateCcw,Save,Settings2,Sparkles,Target,Trash2,Upload,UserRound,UsersRound,Wallet,X} from 'lucide-react';
+import {ArrowDown,ArrowUp,Bell,BookHeart,Brain,Database,Dog,Download,Droplets,Dumbbell,Eye,EyeOff,Pill,Plus,RotateCcw,Save,Settings2,Sparkles,Target,Trash2,Upload,UserRound,UsersRound,Wallet,X} from 'lucide-react';
 import {Button} from './ui/button';
-import {PasswordForm} from './password-form';
 import {PeopleSection} from './people-section';
 import {useAccess} from './settings-context';
-import {can,type Access,type ModuleId} from '@/lib/access';
+import {can,type Access} from '@/lib/access';
+import {settingsArea,type SettingsArea} from './settings-areas';
 import type {Person} from '@/lib/people';
 import {ThemeToggle} from './theme-toggle';
 import {LanguageToggle} from './i18n';
@@ -17,8 +17,8 @@ import {defaultSettings,dimensionKeys,isBuiltin,navigationToggles,reminderSource
 
 const dimensionLabel:Record<string,string>={mente:'Mente',humor:'Humor',corpo:'Corpo',digestao:'Digestão'};
 const kindLabel:Record<Topic['kind'],string>={checkin:'Check-in',activity:'Atividade',bowel:'Fezes'};
-const navLabel:Record<string,string>={financeiro:'Financeiro',tenis:'Tênis',caju:'Caju',diario:'Diário'};
-const sections=[['perfil','Perfil e menu',UserRound],['registrar','Registrar',Brain],['suplementos','Vitaminas',Sparkles],['remedios','Remédios',Pill],['agua','Água',Droplets],['metas','Metas do dia',Target],['vencimentos','Vencimentos',Bell],['financas','Finanças',Wallet],['treino','Treino',Dumbbell],['caju','Caju',Dog],['pessoas','Pessoas',UsersRound],['senha','Senha',KeyRound],['dados','Dados',Database]] as const;
+const navLabel:Record<string,string>={financeiro:'Financeiro',tenis:'Tênis',caju:'Caju',diario:'Diário',carro:'Carro',viagens:'Viagens','trabalho-felipe':'Trabalho Felipe','trabalho-sara':'Trabalho Sara'};
+const sections=[['perfil','Perfil e menu',UserRound],['registrar','Registrar',Brain],['suplementos','Vitaminas',Sparkles],['remedios','Remédios',Pill],['agua','Água',Droplets],['metas','Metas do dia',Target],['vencimentos','Vencimentos',Bell],['financas','Finanças',Wallet],['treino','Treino',Dumbbell],['caju','Caju',Dog],['pessoas','Pessoas',UsersRound],['dados','Dados',Database]] as const;
 const slug=(text:string)=>text.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50)||'topico';
 const move=<T,>(list:T[],i:number,d:number)=>{const j=i+d;if(j<0||j>=list.length)return list;const next=[...list];[next[i],next[j]]=[next[j],next[i]];return next;};
 const numberValue=(v:string)=>v===''?0:Number(v);
@@ -34,11 +34,11 @@ function Toggle({checked,onChange,label}:{checked:boolean;onChange:(v:boolean)=>
 function NumberField({label,value,onChange,min,max,step=1,unit,help}:{label:string;value:number;onChange:(v:number)=>void;min:number;max:number;step?:number;unit?:string;help?:string}){
  return <label className="set-number">{label}<span><input type="number" min={min} max={max} step={step} value={value} onChange={e=>onChange(numberValue(e.target.value))}/>{unit&&<small>{unit}</small>}</span>{help&&<small className="field-help">{help}</small>}</label>;
 }
-/** Sections of one area; the others need only Configurações. Everyone may change their own password. */
-const sectionArea:Record<string,ModuleId>={registrar:'saude',suplementos:'saude',remedios:'saude',agua:'saude',metas:'saude',treino:'saude',financas:'financeiro',caju:'caju',diario:'diario'};
-const showSection=(access:Access,id:string)=>access.owner||id==='senha'||(!['pessoas','dados'].includes(id)&&can(access,'configuracoes')&&(!sectionArea[id]||can(access,sectionArea[id])));
+/** Inside an area's page only its own sections show; Configurações keeps the general ones, for the owner. */
+const AreaContext=createContext<SettingsArea|undefined>(undefined);
+const showSection=(access:Access,id:string,area?:SettingsArea)=>area?settingsArea[id]===area&&can(access,area):access.owner&&!settingsArea[id];
 function Section({id,icon,title,help,children,actions}:{id:string;icon:React.ReactNode;title:string;help:string;children:React.ReactNode;actions?:React.ReactNode}){
- const access=useAccess();if(!showSection(access,id))return null;
+ const access=useAccess(),area=useContext(AreaContext);if(!showSection(access,id,area))return null;
  return <section className="panel set-section" id={id} aria-labelledby={`${id}-title`}><div className="panel-heading"><div><h2 id={`${id}-title`}>{icon} {title}</h2><p className="field-help">{help}</p></div>{actions}</div>{children}</section>;
 }
 
@@ -76,7 +76,7 @@ function TopicEditor({topic,index,count,onChange,onMove,onRemove}:{topic:Topic;i
  </article>;
 }
 
-export function SettingsView({initial,demo=false,people=[],peopleError=''}:{initial:Settings;demo?:boolean;people?:Person[];peopleError?:string}){
+export function SettingsView({initial,area,demo=false,people=[],peopleError=''}:{initial:Settings;area?:SettingsArea;demo?:boolean;people?:Person[];peopleError?:string}){
  const access=useAccess();
  const router=useRouter();
  const [s,setS]=useState(initial);useEffect(()=>setS(initial),[initial]);
@@ -97,9 +97,9 @@ export function SettingsView({initial,demo=false,people=[],peopleError=''}:{init
   let saved=0,skipped=0;for(const [table] of counts){const rows=data.tables[table]!;for(let i=0;i<rows.length;i+=CHUNK){setBackup(`Restaurando ${table}… ${Math.min(i+CHUNK,rows.length)}/${rows.length}`);const r=await backupRestoreChunk(table,rows.slice(i,i+CHUNK));saved+=r.saved;skipped+=r.skipped;}}
   setBackup(`Backup restaurado: ${saved} registros${skipped?` · ${skipped} não puderam ser gravados`:''}.`);router.refresh();}catch(e){setBackup('');setError(e instanceof Error?e.message:'Não foi possível restaurar.');}};
 
- return <div className="settings-page">
-  <header className="page-heading"><div className="health-hero-lead"><span className="health-hero-icon" aria-hidden style={{['--icon-tint' as string]:'var(--sys-gray, #8e8e93)'}}><Settings2/></span><div><span className="eyebrow">AJUSTES</span><h1>Configurações</h1><p>Tudo o que o painel usa e que você pode mudar: opções do Registrar, notas, rotinas, metas, alertas e regras.</p></div></div></header>
-  <nav className="set-jump" aria-label="Seções das configurações">{sections.filter(([id])=>showSection(access,id)).map(([id,label,Icon])=><a key={id} href={`#${id}`}><Icon size={15}/>{label}</a>)}</nav>
+ return <AreaContext.Provider value={area}><div className={`settings-page${area?' embedded':''}`}>
+  {!area&&<><header className="page-heading"><div className="health-hero-lead"><span className="health-hero-icon" aria-hidden style={{['--icon-tint' as string]:'var(--sys-gray, #8e8e93)'}}><Settings2/></span><div><span className="eyebrow">AJUSTES</span><h1>Configurações</h1><p>O que vale para o painel inteiro: menu, avisos, pessoas e backup. As opções de cada área ficam na página dela.</p></div></div></header>
+  <nav className="set-jump" aria-label="Seções das configurações">{sections.filter(([id])=>showSection(access,id,area)).map(([id,label,Icon])=><a key={id} href={`#${id}`}><Icon size={15}/>{label}</a>)}</nav></>}
 
   <Section id="perfil" icon={<UserRound size={19}/>} title="Perfil e menu" help="Como o painel se apresenta e quais seções aparecem no menu.">
    <div className="set-grid">
@@ -204,10 +204,6 @@ export function SettingsView({initial,demo=false,people=[],peopleError=''}:{init
    <PeopleSection initial={people} loadError={peopleError} demo={demo}/>
   </Section>
 
-  <Section id="senha" icon={<KeyRound size={19}/>} title="Senha" help="A senha para entrar no site. Ao trocar, os outros aparelhos precisam entrar de novo.">
-   <PasswordForm demo={demo}/>
-  </Section>
-
   <Section id="dados" icon={<Database size={19}/>} title="Seus dados" help="Backup completo do banco: registros de saúde, refeições, água, sono, tênis, diário, finanças, bens, Caju, metas e configurações. O mesmo arquivo pode ser enviado aqui para restaurar tudo.">
    <div className="set-inline">
     <Button variant="secondary" onClick={download}><Download size={16}/>Baixar backup completo</Button>
@@ -222,5 +218,5 @@ export function SettingsView({initial,demo=false,people=[],peopleError=''}:{init
    <span>{error?<b className="error">{error}</b>:message&&!dirty?message:'Você tem alterações não salvas.'}</span>
    {dirty&&<><Button variant="ghost" onClick={()=>{setS(initial);setError('');}}>Descartar</Button><Button onClick={save} disabled={busy}><Save size={16}/>{busy?'Salvando…':'Salvar alterações'}</Button></>}
   </div>}
- </div>;
+ </div></AreaContext.Provider>;
 }

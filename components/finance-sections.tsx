@@ -12,24 +12,32 @@ import {NetWorth} from './net-worth';
 import {LivePortfolio} from './live-portfolio';
 import type {Holding,LiveRow} from '@/lib/holdings';
 import {effectiveAssets,type Asset,type AssetCurrency} from '@/lib/assets';
+import {BillsCard} from './life-information';
 import {AssetsSection} from './assets-section';
 import {BankAccountsSection} from './bank-accounts-section';
 import type {BankAccount} from '@/lib/bank-accounts';
 import {RetirementPlan} from './retirement-plan';
 const money=(value:number)=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(value);
-export function FinanceSections({finance,investments,creditCard,car,today,holdings=[],liveRows=[],liveAt=null,demo=false,assets=[],rates={},accounts=[]}:{accounts?:BankAccount[];finance:unknown;investments:unknown;creditCard:unknown;car:unknown;today:string;holdings?:Holding[];liveRows?:LiveRow[];liveAt?:string|null;demo?:boolean;assets?:Asset[];rates?:Partial<Record<AssetCurrency,number>>}){
+type LivePrices={rows:LiveRow[];updatedAt:string};
+const noRows:LiveRow[]=[];
+export function FinanceSections({finance,investments,creditCard,car,today,holdings=[],live:livePrices,demo=false,assets=[],rates={},accounts=[],bills}:{bills:unknown;accounts?:BankAccount[];finance:unknown;investments:unknown;creditCard:unknown;car:unknown;today:string;holdings?:Holding[];live?:LivePrices|Promise<LivePrices|null>|null;demo?:boolean;assets?:Asset[];rates?:Partial<Record<AssetCurrency,number>>}){
  const parsed=financeSchema.safeParse(finance);const [data,setData]=useState(parsed.success?parsed.data:initialFinance);
  useEffect(()=>{const parsed=financeSchema.safeParse(finance);if(parsed.success)setData(parsed.data);},[finance]);
  const history=investmentsSchema.parse(investments);
  const total=moneyTotal(data.rows);
+ // The page opens at once; prices arrive when the providers answer.
+ const [live,setLive]=useState<LivePrices|null>(livePrices&&!('then' in livePrices)?livePrices:null),[loading,setLoading]=useState(!!livePrices&&'then' in livePrices);
+ useEffect(()=>{let current=true;if(livePrices&&'then' in livePrices){setLoading(true);livePrices.then(value=>{if(current&&value)setLive(value);}).catch(()=>{}).finally(()=>{if(current)setLoading(false);});}else setLive(livePrices??null);return()=>{current=false;};},[livePrices]);
+ const liveRows=live?.rows??noRows,liveAt=live?.updatedAt??null;
  const goods=effectiveAssets(assets,today);
  const liveTotal=liveRows.length&&liveRows.every(r=>r.valueGBP!==null)?liveRows.reduce((t,r)=>t+(r.valueGBP??0),0):null;
  const stats:[string,number][]=[['Despesas mensais',total],['Enviar para Wise',moneyTotal(data.rows.filter(r=>r.payment==='Wise Jar'))],['Débito Santander',moneyTotal(data.rows.filter(r=>r.payment==='Direct Debit Santander'))],['Saldo para guardar',data.incomeFelipe+data.incomeSara-total]];
  return <div className="finance-page">
-  <header className="page-heading"><div><span className="eyebrow">SEU PATRIMÔNIO</span><h1>Financeiro</h1><p>Resumos à vista. Abra cada seção para consultar os detalhes.</p></div></header>
+  <header className="page-heading"><div><span className="eyebrow">SEU PATRIMÔNIO</span><h1>Financeiro</h1><p>Resumos à vista. Abra cada seção para consultar os detalhes.</p>{loading&&<p className="field-help" role="status">Atualizando cotações…</p>}</div></header>
   <NetWorth investments={history} creditCard={creditCard} car={car} finance={data} goods={goods} rates={rates} liveTotal={liveTotal} accounts={accounts}/>
   <RetirementPlan investments={history} creditCard={creditCard} car={car} finance={data} goods={goods} rates={rates} liveTotal={liveTotal} demo={demo}/>
   <CreditCardPlan initial={creditCard} finance={data} car={car} today={today}/>
+  <BillsCard initial={bills}/>
   <FinanceInsights data={data} history={history}/>
   <details className="information-card finance-expand">
    <summary>

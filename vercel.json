@@ -1,3 +1,4 @@
 {
+  "regions": ["lhr1"],
   "crons": [{ "path": "/api/cron/investments", "schedule": "0 7 * * 1" }]
 }

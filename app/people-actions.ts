@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { readGrant } from '@/lib/access';
+import { grantVersion,readGrant } from '@/lib/access';
 import { grantSchema,newPersonSchema,type Person } from '@/lib/people';
 import { loadPeople } from '@/lib/people-data';
 import { allowOwner } from '@/lib/session';
@@ -21,11 +21,11 @@ async function guest(owner:Awaited<ReturnType<typeof allowOwner>>,input:unknown)
 
 export async function createPerson(input:unknown){return run(async owner=>{
  const {email,password,...panel}=newPersonSchema.parse(input);
- const {error}=await owner.db.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{panel}});
+ const {error}=await owner.db.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{panel:{...panel,version:grantVersion}}});
  if(error)throw new Error(error.code==='email_exists'?'Já existe uma conta com este e-mail.':error.code==='weak_password'?'O Supabase recusou esta senha por ser fraca. Use uma mais longa e variada.':'Não foi possível criar o acesso.');
 });}
 export async function savePerson(id:unknown,input:unknown){return run(async owner=>{
- const panel=grantSchema.parse(input),{error}=await owner.db.auth.admin.updateUserById(await guest(owner,id),{app_metadata:{panel}});
+ const panel=grantSchema.parse(input),{error}=await owner.db.auth.admin.updateUserById(await guest(owner,id),{app_metadata:{panel:{...panel,version:grantVersion}}});
  if(error)throw new Error('Não foi possível salvar as permissões.');
 });}
 /** Deletes the login. What the person registered belongs to the panel and stays. */

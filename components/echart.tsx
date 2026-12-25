@@ -1,12 +1,10 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import * as echarts from 'echarts/core';
-import {LineChart,BarChart,HeatmapChart,ScatterChart,RadarChart} from 'echarts/charts';
-import {GridComponent,TooltipComponent,MarkLineComponent,CalendarComponent,VisualMapComponent,DatasetComponent,RadarComponent} from 'echarts/components';
-import {SVGRenderer} from 'echarts/renderers';
+import type {ECharts} from 'echarts/core';
 import type {EChartsCoreOption} from 'echarts/core';
 
-echarts.use([LineChart,BarChart,HeatmapChart,ScatterChart,RadarChart,GridComponent,TooltipComponent,MarkLineComponent,CalendarComponent,VisualMapComponent,DatasetComponent,RadarComponent,SVGRenderer]);
+/** The chart library is large, so it is downloaded once, after the page is on screen. */
+const library=()=>import('./echarts-library');
 
 /** Design-system colours resolved for the element the chart sits in (so page-level tokens and Dark Mode apply). */
 export type ChartTheme={color:(token:string)=>string;label:string;label2:string;separator:string;surface:string;reduceMotion:boolean;
@@ -31,12 +29,13 @@ function theme(color:(token:string)=>string):ChartTheme{
  * resizes with its container and skips animation when Reduce Motion is on.
  */
 export function EChart({option,height=260,className,label}:{option:(t:ChartTheme)=>EChartsCoreOption;height?:number|string;className?:string;label:string}){
- const ref=useRef<HTMLDivElement>(null),chart=useRef<echarts.ECharts|null>(null);const [scheme,setScheme]=useState(0);
- useEffect(()=>{const el=ref.current;if(!el)return;const instance=echarts.init(el,undefined,{renderer:'svg'});chart.current=instance;
-  const resize=new ResizeObserver(()=>instance.resize());resize.observe(el);
+ const ref=useRef<HTMLDivElement>(null),chart=useRef<ECharts|null>(null);const [scheme,setScheme]=useState(0);
+ useEffect(()=>{const el=ref.current;if(!el)return;let gone=false;
+  void library().then(({init})=>{if(gone)return;chart.current=init(el,undefined,{renderer:'svg'});setScheme(s=>s+1);}).catch(()=>{});
+  const resize=new ResizeObserver(()=>chart.current?.resize());resize.observe(el);
   const media=matchMedia('(prefers-color-scheme: dark)'),change=()=>setScheme(s=>s+1);media.addEventListener('change',change);
   const attr=new MutationObserver(change);attr.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-lang','class']});
-  return()=>{resize.disconnect();media.removeEventListener('change',change);attr.disconnect();instance.dispose();chart.current=null;};},[]);
+  return()=>{gone=true;resize.disconnect();media.removeEventListener('change',change);attr.disconnect();chart.current?.dispose();chart.current=null;};},[]);
  useEffect(()=>{const el=ref.current;if(!el||!chart.current)return;const {color,done}=resolver(el);const t=theme(color);const value=option(t);done();chart.current.setOption({animation:!t.reduceMotion,animationDuration:400,textStyle:{fontFamily:font},...value},{notMerge:true});});
  return <div ref={ref} className={className} role="img" aria-label={label} style={{height,width:'100%'}} data-scheme={scheme}/>;
 }

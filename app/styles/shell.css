@@ -67,11 +67,11 @@
 .tabbar,.fab{display:none}
 .tabbar{position:fixed;left:var(--s-4);right:var(--s-4);bottom:calc(var(--s-3) + env(safe-area-inset-bottom));z-index:50;height:var(--tabbar-h);padding:4px;border-radius:var(--r-pill);grid-template-columns:repeat(var(--tabs),minmax(0,1fr));align-items:stretch}
 .tabbar.has-fab{right:calc(var(--s-4) + 56px + var(--s-3))}
-.tabbar a{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;border-radius:var(--r-pill);font-size:10px;line-height:12px;font-weight:600;letter-spacing:0;color:var(--label-2);transition:color var(--dur-fast) ease}
-.tabbar a span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
-.tabbar a svg{width:22px;height:22px;transition:transform var(--dur) var(--ease-spring)}
-.tabbar a.active{color:var(--accent)}
-.tabbar a:active svg{transform:scale(.88)}
+.tabbar a,.tabbar>button{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;border-radius:var(--r-pill);font-size:10px;line-height:12px;font-weight:600;letter-spacing:0;color:var(--label-2);transition:color var(--dur-fast) ease}
+.tabbar a span,.tabbar>button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+.tabbar a svg,.tabbar>button svg{width:22px;height:22px;transition:transform var(--dur) var(--ease-spring)}
+.tabbar a.active,.tabbar>button.active{color:var(--accent)}
+.tabbar a:active svg,.tabbar>button:active svg{transform:scale(.88)}
 .tab-indicator{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px) / var(--tabs));border-radius:var(--r-pill);background:var(--glass-pill);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 2px 6px rgba(0,0,0,.08);transform:translateX(calc(var(--i,0) * 100%));transition:transform var(--dur-slow) var(--ease-spring)}
 .fab{position:fixed;right:var(--s-4);bottom:calc(var(--s-3) + 4px + env(safe-area-inset-bottom));z-index:50;width:56px;height:56px;border-radius:50%;place-items:center;color:#fff}
 .fab svg{width:26px;height:26px}
@@ -106,7 +106,7 @@
   .brand{justify-content:center;padding:0}
   .sidebar .brand-text,.sidebar .nav-label,.sidebar .profile-text,.sidebar .timezone,.sidebar .nav-today{display:none}
   .sidebar-nav a{flex-direction:column;justify-content:center;gap:4px;min-height:58px;padding:8px 2px;font-size:10px;line-height:12px;font-weight:600;text-align:center}
-  .sidebar-nav a span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sidebar-nav a span{max-width:100%;overflow-wrap:anywhere}
   .sidebar-nav a svg{width:22px;height:22px}
   .profile{flex-direction:column;gap:6px;padding:0}
   .frame-logout{margin-left:0}
@@ -141,3 +141,13 @@
 .tabbar[data-none=true] .tab-indicator{opacity:0}
 .toolbar-settings{display:none}
 @media (max-width:760px){.toolbar-settings{display:inline-grid;place-items:center}}
+
+/* Mais: the areas that do not fit in the tab bar, above it. */
+.tabbar-more,.tabbar-scrim{display:none}
+@media (max-width:760px){
+  .tabbar-scrim{display:block;position:fixed;inset:0;z-index:48;background:rgba(0,0,0,.18)}
+  .tabbar-more{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s-2);position:fixed;left:var(--s-4);right:var(--s-4);bottom:calc(var(--tabbar-h) + var(--s-5) + env(safe-area-inset-bottom));z-index:49;padding:var(--s-3);border-radius:var(--r-lg);max-height:60vh;overflow-y:auto}
+  .tabbar-more a{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-height:72px;padding:var(--s-3) 4px;border-radius:var(--r-md);font-size:11px;line-height:14px;font-weight:600;text-align:center;color:var(--label)}
+  .tabbar-more a svg{width:24px;height:24px;color:var(--accent)}
+  .tabbar-more a.active{background:var(--glass-pill)}
+}

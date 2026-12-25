@@ -110,3 +110,12 @@
 
 /* A guest may see only one of the two cards. */
 .home-top>:only-child{grid-column:1/-1}
+
+/* Hoje of a guest: two short lists, then one card per area. */
+.home-guest .home-scroll{max-height:340px}
+.home-areas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:var(--s-4)}
+.home-areas a{display:flex;align-items:center;gap:var(--s-4);padding:var(--s-5);color:var(--label);transition:background-color var(--dur-fast)}
+.home-areas a:hover{background:var(--fill-4)}
+.home-areas strong{display:block;font-size:var(--fs-headline)}
+.home-areas small{display:block;margin-top:2px;color:var(--label-2);font-size:var(--fs-footnote);line-height:var(--lh-footnote)}
+@media (max-width:760px){.home-areas{grid-template-columns:1fr 1fr;gap:var(--s-3)}.home-areas a{flex-direction:column;align-items:flex-start;gap:var(--s-3);padding:var(--s-4)}}

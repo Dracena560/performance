@@ -1,5 +1,5 @@
 import { financePlan,parseMoney } from './credit-card';
-import { datesSchema,nextCarPayment,reminders } from './life';
+import { dateArea,datesSchema,nextCarPayment,reminders,type DateArea } from './life';
 import { tennisProfileSchema } from './tennis-club';
 import { currentSeason,readLeague,seasonStatus,standings } from './tennis-league';
 import { occurrences,readCalendar,type CalendarEntry } from './calendar';
@@ -84,5 +84,14 @@ export function homeDashboard(profile:Record<string,any>,today:string){
   agenda:calendarAgenda(profile,today).slice(0,40),
  };
 }
+const billGroups=['Contas','Gastos fixos','Cartão de crédito'];
+const groupArea:Record<string,DateArea>={Carro:'carro',Pet:'caju',Exames:'saude',Bens:'financeiro'};
+/** Next bills and next important dates, from a profile already limited to what the person may see. Tennis games stay in the owner's agenda. */
+export function upcomingDates(profile:Record<string,any>,today:string,billDays=30,dateDays=365){
+ const parsed=datesSchema.safeParse(profile.personal_dates??[]),areas=new Map((parsed.success?parsed.data:[]).map(d=>[`date-${d.id}`,dateArea(d)]));
+ const all=reminders(profile,today,Math.max(billDays,dateDays)).map(r=>({id:r.id,name:r.name,date:r.date,days:r.days,amount:r.amount,source:r.source,area:areas.get(r.id)??groupArea[r.group]??'financeiro' as DateArea,bill:billGroups.includes(r.group)||r.id==='car-payment'}));
+ return {today,bills:all.filter(r=>r.bill&&r.days<=billDays),dates:all.filter(r=>!r.bill&&r.days<=dateDays)};
+}
+export type UpcomingDates=ReturnType<typeof upcomingDates>;
 export type HomeDashboardData=ReturnType<typeof homeDashboard>;
 export function greetingFor(now=new Date()){const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',hourCycle:'h23'}).format(now));return hour<12?'Bom dia':hour<18?'Boa tarde':'Boa noite';}

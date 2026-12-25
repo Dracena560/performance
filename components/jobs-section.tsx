@@ -1,8 +1,8 @@
 'use client';
 import { useEffect,useRef,useState } from 'react';
-import { Briefcase,ChevronDown,FileText,Pencil,Plus,Trash2,Upload } from 'lucide-react';
+import { FileText,Pencil,Plus,Trash2,Upload } from 'lucide-react';
 import { addJobFile,removeJob,removeJobFile,saveJob } from '@/app/job-actions';
-import { maxJobFileBytes,sectionsToText,sortJobs,textToSections,upsertJob,type Job } from '@/lib/jobs';
+import { maxJobFileBytes,sectionsToText,sortJobs,textToSections,upsertJob,type Job,type JobOwner } from '@/lib/jobs';
 
 const br=(date:string)=>date.split('-').reverse().join('/');
 const money=(value:number,currency:string)=>new Intl.NumberFormat(currency==='BRL'?'pt-BR':'en-GB',{style:'currency',currency,maximumFractionDigits:0}).format(value);
@@ -25,18 +25,15 @@ function JobForm({job,busy,onSave,onCancel}:{job:Job;busy:boolean;onSave:(job:Jo
  </form>;
 }
 
-/** Minhas informações › Trabalho: contract terms at a glance and the original PDF. */
-export function JobsSection({initial,demo=false}:{initial:Job[];demo?:boolean}){
+/** Trabalho Felipe / Trabalho Sara: contract terms at a glance and the original PDF. */
+export function JobsSection({owner,initial,demo=false}:{owner:JobOwner;initial:Job[];demo?:boolean}){
  const [jobs,setJobs]=useState(initial);useEffect(()=>setJobs(initial),[initial]);
  const [editing,setEditing]=useState<Job|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const picker=useRef<HTMLInputElement>(null),target=useRef('');
  const run=async(action:()=>Promise<Job[]>)=>{setBusy(true);setError('');try{setJobs(await action());return true;}catch(e){setError((e as Error).message);return false;}finally{setBusy(false);}};
- const save=async(job:Job)=>{if(await run(async()=>demo?upsertJob(jobs,job):saveJob(job)))setEditing(null);};
- const upload=(file:File)=>{if(demo){setError('Na demonstração não dá para enviar arquivos.');return;}if(file.size>maxJobFileBytes){setError('O PDF passa de 4 MB.');return;}const form=new FormData();form.set('file',file);run(()=>addJobFile(target.current,form));};
- const current=sortJobs(jobs)[0];
- return <details className="information-card tint-work" id="trabalho">
-  <summary><span className="information-icon"><Briefcase strokeWidth={1.9} aria-hidden="true"/></span><span><strong>Trabalho</strong><small>{current?[current.employer,current.role].filter(Boolean).join(' · '):'Contratos, condições e documentos do emprego'}</small></span><ChevronDown className="expand-arrow" size={20} strokeWidth={1.9} aria-hidden="true"/></summary>
-  <div className="information-body job-body">
+ const save=async(job:Job)=>{if(await run(async()=>demo?upsertJob(jobs,job):saveJob(owner,job)))setEditing(null);};
+ const upload=(file:File)=>{if(demo){setError('Na demonstração não dá para enviar arquivos.');return;}if(file.size>maxJobFileBytes){setError('O PDF passa de 4 MB.');return;}const form=new FormData();form.set('file',file);run(()=>addJobFile(owner,target.current,form));};
+ return <section className="panel job-body" aria-label="Contratos">
    <input ref={picker} type="file" accept="application/pdf,.pdf" hidden aria-label="Arquivo PDF do contrato" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)upload(file);}}/>
    {error&&<p className="error" role="alert">{error}</p>}
    {sortJobs(jobs).map(job=>editing?.id===job.id?<JobForm key={job.id} job={job} busy={busy} onSave={save} onCancel={()=>setEditing(null)}/>:<article key={job.id} className="job-card">
@@ -49,14 +46,14 @@ export function JobsSection({initial,demo=false}:{initial:Job[];demo?:boolean}){
      {job.place&&<div><dt>Local de trabalho</dt><dd>{job.place}</dd></div>}
     </dl>
     <div className="job-files">
-     {job.files.map(file=><div key={file.id}><a href={`/api/documentos/${file.id}`} target="_blank" rel="noreferrer"><FileText size={18} aria-hidden="true"/><span><b data-no-translate>{file.name}</b><small>{kb(file.size)}</small></span></a><button type="button" className="document-remove" disabled={busy} aria-label={`Remover ${file.name}`} onClick={()=>{if(confirm(`Apagar o arquivo ${file.name}? Não dá para desfazer.`))run(()=>removeJobFile(file.id));}}><Trash2 size={16}/></button></div>)}
+     {job.files.map(file=><div key={file.id}><a href={`/api/documentos/${file.id}`} target="_blank" rel="noreferrer"><FileText size={18} aria-hidden="true"/><span><b data-no-translate>{file.name}</b><small>{kb(file.size)}</small></span></a><button type="button" className="document-remove" disabled={busy} aria-label={`Remover ${file.name}`} onClick={()=>{if(confirm(`Apagar o arquivo ${file.name}? Não dá para desfazer.`))run(()=>removeJobFile(owner,file.id));}}><Trash2 size={16}/></button></div>)}
      <button type="button" className="button secondary small" disabled={busy} onClick={()=>{target.current=job.id;picker.current?.click();}}><Upload size={14}/>{busy?'Aguarde…':'Enviar PDF'}</button>
     </div>
     {job.sections.length>0&&<div className="job-sections">{job.sections.map((section,i)=><section key={i}><h4>{section.title}</h4><dl>{section.items.map(([label,text],j)=><div key={j}>{label&&<dt>{label}</dt>}<dd>{text}</dd></div>)}</dl></section>)}</div>}
     {job.notes&&<p className="field-help job-notes">{job.notes}</p>}
-    <footer>{job.issued&&<small>Contrato de {br(job.issued)}</small>}<button type="button" className="text-link" onClick={()=>{setError('');setEditing(job);}}><Pencil size={14}/>Editar</button><button type="button" className="text-link danger" disabled={busy} onClick={()=>{if(confirm(`Remover ${job.employer} e os arquivos dele? Não dá para desfazer.`))run(async()=>demo?jobs.filter(j=>j.id!==job.id):removeJob(job.id));}}><Trash2 size={14}/>Remover</button></footer>
+    <footer>{job.issued&&<small>Contrato de {br(job.issued)}</small>}<button type="button" className="text-link" onClick={()=>{setError('');setEditing(job);}}><Pencil size={14}/>Editar</button><button type="button" className="text-link danger" disabled={busy} onClick={()=>{if(confirm(`Remover ${job.employer} e os arquivos dele? Não dá para desfazer.`))run(async()=>demo?jobs.filter(j=>j.id!==job.id):removeJob(owner,job.id));}}><Trash2 size={14}/>Remover</button></footer>
    </article>)}
+   {!jobs.length&&!editing&&<p className="field-help">Nenhum trabalho cadastrado ainda.</p>}
    {editing&&!jobs.some(j=>j.id===editing.id)?<JobForm job={editing} busy={busy} onSave={save} onCancel={()=>setEditing(null)}/>:!editing&&<button type="button" className="button secondary small job-add" onClick={()=>{setError('');setEditing(empty());}}><Plus size={14}/>Adicionar trabalho</button>}
-  </div>
- </details>;
+ </section>;
 }

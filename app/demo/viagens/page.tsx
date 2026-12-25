@@ -1,5 +1,10 @@
 import { AppShell } from '@/components/app-shell';
+import { AreaExtras } from '@/components/area-extras';
 import { TravelDashboard } from '@/components/personal-dashboard';
-import { demoTrips } from '@/lib/demo-sections';
+import { demoProfile } from '@/lib/demo-sections';
+import { datesOfArea } from '@/lib/life';
 export const dynamic='force-dynamic';
-export default function Page(){return <AppShell title="Viagens" active="minhas-informacoes" demo><div className="content"><TravelDashboard initial={demoTrips()}/></div></AppShell>}
+export default function Page(){
+ const profile=demoProfile() as Record<string,any>;
+ return <AppShell title="Viagens" active="viagens" demo><div className="content"><TravelDashboard initial={profile.personal_trips}/><AreaExtras area="viagens" dates={datesOfArea(profile.personal_dates,'viagens')} demo/></div></AppShell>;
+}
