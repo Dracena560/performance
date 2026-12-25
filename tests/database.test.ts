@@ -37,3 +37,17 @@ test('PostgreSQL migration: RLS, audit, timezone, validation and per-user target
  await db.exec('reset role;set role anon;');await assert.rejects(()=>db.exec('select * from public.events'));
  await db.close();
 });
+
+test('a login is still created when its starting goals cannot be written',async()=>{
+ const db=new PGlite(),read=(file:string)=>readFileSync(`supabase/migrations/${file}`,'utf8').replace('create extension if not exists pgcrypto;','');
+ await db.exec(`create schema auth;create role anon;create role authenticated;create table auth.users(id uuid primary key);
+ create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;`);
+ await db.exec(read('202609250001_core.sql'));
+ const insert=(n:number)=>db.query('insert into auth.users(id) values($1)',[`10000000-0000-4000-8000-00000000000${n}`]),count=async(table:string)=>(await db.query<{n:number}>(`select count(*)::int n from ${table}`)).rows[0].n;
+ await insert(1);await db.exec(`alter table public.target_templates add constraint broken check(day_type<>'customizado') not valid`);
+ await assert.rejects(()=>insert(2),'before the fix the login is refused');
+ await db.exec(read('202612250006_login_never_blocked.sql'));
+ await insert(2);assert.equal(await count('auth.users'),2);assert.equal(await count('public.target_templates'),6,'nothing half written');
+ await db.exec('alter table public.target_templates drop constraint broken');await insert(3);assert.equal(await count('public.target_templates'),12);
+ await db.close();
+});
