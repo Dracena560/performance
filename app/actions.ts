@@ -116,6 +116,12 @@ export async function savePersonalSection(section:unknown,input:unknown){
  await mergeProfileSection({[stored]:value},module);return true;
 }
 
+/** One card of Casal (felipe, sara or shared); the other cards are kept as stored. */
+export async function saveCouplePart(part:unknown,input:unknown){
+ const session=await context('casal');const {writeCouplePart}=await import('@/lib/couple');const {updateProfile}=await import('@/lib/profile-store');
+ await updateProfile(session.db,session.user.id,profile=>({...profile,personal_couple:writeCouplePart(profile.personal_couple,part,input)}));revalidatePath('/','layout');return true;
+}
+
 /** Documents and dates of one area's page. */
 export async function saveAreaDates(area:unknown,items:unknown){
  const place=z.enum(dateAreas.map(([id])=>id) as [DateArea,...DateArea[]]).parse(area),{db,userId,access}=await allowAny();const {updateProfile}=await import('@/lib/profile-store');

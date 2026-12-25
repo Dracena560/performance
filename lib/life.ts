@@ -23,7 +23,7 @@ export const billsSchema=z.array(billSchema).max(100);
 export type Bill=z.infer<typeof billSchema>;
 export const defaultBills:Bill[]=['Energia','Gás','Água','Internet','Council Tax'].map((name,i)=>({id:`bill-${i}`,name,site:'',value:null,currency:'GBP',date:'',monthly:true,notes:''}));
 /** Where a document or date is shown. `pessoal` is Minhas informações of whoever registered it. */
-export const dateAreas=[['pessoal','Minhas informações'],['saude','Saúde'],['financeiro','Financeiro'],['tenis','Tênis'],['caju','Caju'],['carro','Carro'],['viagens','Viagens'],['trabalho','Trabalho Felipe'],['trabalho_sara','Trabalho Sara']] as const;
+export const dateAreas=[['pessoal','Minhas informações'],['saude','Saúde'],['financeiro','Financeiro'],['tenis','Tênis'],['caju','Caju'],['casal','Casal'],['carro','Carro'],['viagens','Viagens'],['trabalho','Trabalho Felipe'],['trabalho_sara','Trabalho Sara']] as const;
 export type DateArea=(typeof dateAreas)[number][0];
 export const deadlineSchema=z.object({area:z.enum(dateAreas.map(([id])=>id) as [DateArea,...DateArea[]]).optional(),id:z.string().min(1).max(100),name:z.string().min(1).max(200),kind:z.enum(['Documento','Visto','Passaporte','Garantia','Assinatura','Consulta','Outro']),number:z.string().max(100),issued:dateValue,date:dateValue,url:siteValue,notes:z.string().max(5000)});
 export const datesSchema=z.array(deadlineSchema).max(300);
