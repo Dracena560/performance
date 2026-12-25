@@ -16,6 +16,11 @@ test('a dish can be saved by name or video and written later',()=>{
  const all=upsertRecipe(only.recipes,basic,'').recipes;assert.deepEqual(filterRecipes(all,{unwritten:true}).map(r=>r.id),['moussaka']);
  assert.ok(isWritten(upsertRecipe(all,{id:'moussaka',ingredients:basic.ingredients,steps:basic.steps},'').recipe));
 });
+test('each one has a rating, kept when other fields change',()=>{
+ const one=upsertRecipe([],basic,'');assert.equal(one.recipe.ratingFelipe,null);
+ const two=upsertRecipe(one.recipes,{id:one.recipe.id,ratingSara:8.5},''),three=upsertRecipe(two.recipes,{id:one.recipe.id,ratingFelipe:9},'').recipe;
+ assert.deepEqual([three.ratingFelipe,three.ratingSara],[9,8.5]);assert.throws(()=>upsertRecipe(two.recipes,{id:one.recipe.id,ratingSara:11},''));assert.throws(()=>upsertRecipe(two.recipes,{id:one.recipe.id,ratingSara:8.3},''));
+});
 test('search ignores accents and covers ingredients',()=>{
  const all=readRecipes(upsertRecipe([],basic,'').recipes);assert.equal(filterRecipes(all,{search:'acucar pao'}).length,1);assert.equal(filterRecipes(all,{search:'leite'}).length,0);assert.equal(filterRecipes(all,{favorites:true}).length,0);
 });

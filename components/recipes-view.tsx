@@ -1,14 +1,14 @@
 'use client';
 import { useEffect,useState } from 'react';
-import { ArrowLeft,Clock,ExternalLink,Heart,Pencil,Plus,Save,Search,Trash2,Users } from 'lucide-react';
+import { ArrowLeft,Clock,ExternalLink,Heart,Pencil,Plus,Save,Search,Star,Trash2,Users } from 'lucide-react';
 import { deleteRecipe,saveRecipe } from '@/app/actions';
-import { categoryEmoji,filterRecipes,ingredientsText,isWritten,linkInfo,parseIngredients,parseSteps,recipeCategories,recipePhoto,stepsText,timeLabel,totalMinutes,type Recipe } from '@/lib/recipes';
+import { categoryEmoji,filterRecipes,ingredientsText,isWritten,linkInfo,parseIngredients,parseSteps,raters,ratingLabel,recipeCategories,recipePhoto,stepsText,timeLabel,totalMinutes,type Recipe } from '@/lib/recipes';
 import { Button } from './ui/button';
 
 const Photo=({recipe}:{recipe:Recipe})=>{const src=recipePhoto(recipe);return <span className="recipe-photo" aria-hidden><span>{categoryEmoji[recipe.category]}</span>{src&&<img src={src} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true;}}/>}</span>;};
 function Facts({recipe,full=false}:{recipe:Recipe;full?:boolean}){
  const total=totalMinutes(recipe);
- if(!full)return <span className="recipe-facts">{total>0&&<span><Clock size={14} aria-hidden/>{timeLabel(total)}</span>}{recipe.servings&&<span><Users size={14} aria-hidden/>{recipe.servings}</span>}</span>;
+ if(!full)return <span className="recipe-facts">{total>0&&<span><Clock size={14} aria-hidden/>{timeLabel(total)}</span>}{recipe.servings&&<span><Users size={14} aria-hidden/>{recipe.servings}</span>}{raters.map(([key,name])=>recipe[key]!==null&&<span key={key}><Star size={14} fill="currentColor" aria-hidden/>{`${name} ${ratingLabel(recipe[key]!)}`}</span>)}</span>;
  const rows=[['Rende',recipe.servings],['Preparo',recipe.prepMinutes?timeLabel(recipe.prepMinutes):''],['No fogo ou forno',recipe.cookMinutes?timeLabel(recipe.cookMinutes):''],['Descanso',recipe.restMinutes?timeLabel(recipe.restMinutes):''],['Forno',recipe.oven]].filter(([,v])=>v);
  return rows.length?<dl className="job-facts">{rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>:null;
 }
@@ -42,12 +42,12 @@ function RecipeForm({recipe,demo,onDone,onCancel}:{recipe:Recipe|null;demo:boole
 /** Ticks are only for the moment of cooking, so they are not saved. */
 const Check=({children}:{children:React.ReactNode})=><label className="recipe-check"><input type="checkbox"/><span>{children}</span></label>;
 function RecipePage({recipe,demo,onEdit}:{recipe:Recipe;demo:boolean;onEdit:()=>void}){
- const [favorite,setFavorite]=useState(recipe.favorite),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [favorite,setFavorite]=useState(recipe.favorite),[ratings,setRatings]=useState({ratingFelipe:recipe.ratingFelipe,ratingSara:recipe.ratingSara}),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const act=async(work:()=>Promise<{error?:string}>)=>{setError('');if(demo){setError('Na demonstração nada é salvo.');return false;}setBusy(true);try{const result=await work();if(result.error)setError(result.error);return !result.error;}catch{setError('Não foi possível salvar. Tente de novo.');return false;}finally{setBusy(false);}};
  return <article className="recipe">
   <div className="recipe-bar"><a className="text-link" href="#"><ArrowLeft size={16} aria-hidden/>Todas as receitas</a><span><Button type="button" variant="secondary" size="small" disabled={busy} aria-pressed={favorite} onClick={async()=>{if(await act(()=>saveRecipe({id:recipe.id,favorite:!favorite})))setFavorite(!favorite);}}><Heart size={15} fill={favorite?'currentColor':'none'}/>{favorite?'Favorita':'Favoritar'}</Button><Button type="button" variant="secondary" size="small" onClick={onEdit}><Pencil size={15}/>Editar</Button></span></div>
   {error&&<p className="error" role="alert">{error}</p>}
-  <header className="panel recipe-head"><Photo recipe={recipe}/><div><span className="eyebrow">{recipe.category}</span><h1>{recipe.title}</h1>{recipe.summary&&<p>{recipe.summary}</p>}<Facts recipe={recipe} full/>{recipe.tags.length>0&&<p className="recipe-tags">{recipe.tags.map(t=><span key={t}>{t}</span>)}</p>}</div></header>
+  <header className="panel recipe-head"><Photo recipe={recipe}/><div><span className="eyebrow">{recipe.category}</span><h1>{recipe.title}</h1>{recipe.summary&&<p>{recipe.summary}</p>}<Facts recipe={recipe} full/><div className="recipe-ratings">{raters.map(([key,name])=><label key={key}><span><Star size={15} fill={ratings[key]===null?'none':'currentColor'} aria-hidden/>{`Nota ${name}`}</span><select disabled={busy} value={ratings[key]??''} onChange={async e=>{const value=e.target.value===''?null:Number(e.target.value);if(await act(()=>saveRecipe({id:recipe.id,[key]:value})))setRatings(now=>({...now,[key]:value}));}}><option value="">Sem nota</option>{Array.from({length:21},(_,i)=>10-i/2).map(n=><option key={n} value={n}>{ratingLabel(n)}</option>)}</select></label>)}</div>{recipe.tags.length>0&&<p className="recipe-tags">{recipe.tags.map(t=><span key={t}>{t}</span>)}</p>}</div></header>
   {recipe.questions.length>0&&<section className="recipe-questions"><h2>A confirmar</h2><ul>{recipe.questions.map(q=><li key={q}>{q}</li>)}</ul></section>}
   {!isWritten(recipe)&&<p className="recipe-questions">{recipe.links.length?'Ainda sem a receita completa. Veja o vídeo ou peça para a IA escrever.':'Só o nome por enquanto. Mande a receita pela IA ou clique em Editar.'}</p>}
   {(recipe.ingredients.length>0||recipe.steps.length>0)&&<div className="recipe-body">

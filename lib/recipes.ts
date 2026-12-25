@@ -3,6 +3,8 @@ import { z } from 'zod';
 /** Receitas: written so anyone can follow them, with the original kept to check against. */
 const text=(max:number)=>z.string().trim().max(max).default('');
 const minutes=z.number().int().min(0).max(100000).nullable().default(null);
+/** 0 to 10, in half points; null is not rated yet. */
+const rating=z.number().min(0).max(10).multipleOf(0.5).nullable().default(null);
 const webUrl=z.string().trim().max(2000).refine(value=>{try{return ['https:','http:'].includes(new URL(value).protocol);}catch{return false;}},'Use um endereço com https://');
 export const recipeCategories=['Pratos principais','Acompanhamentos','Massas','Sopas','Saladas','Lanches','Café da manhã','Pães','Sobremesas','Bolos','Bebidas','Molhos','Caju','Outros'] as const;
 export const categoryEmoji:Record<(typeof recipeCategories)[number],string>={'Pratos principais':'🍲',Acompanhamentos:'🍚',Massas:'🍝',Sopas:'🥣',Saladas:'🥗',Lanches:'🥪','Café da manhã':'🥞','Pães':'🍞',Sobremesas:'🍮',Bolos:'🎂',Bebidas:'🥤',Molhos:'🫙',Caju:'🐾',Outros:'🍽️'};
@@ -14,11 +16,14 @@ export const recipeSchema=z.object({
  steps:z.array(z.object({title:text(100),items:z.array(z.string().trim().min(1).max(2000)).max(100)})).max(20).default([]),
  tips:z.array(z.string().trim().min(1).max(1000)).max(50).default([]),questions:z.array(z.string().trim().min(1).max(500)).max(30).default([]),
  links:z.array(recipeLinkSchema).max(30).default([]),photo:z.union([z.literal(''),webUrl]).default(''),tags:z.array(z.string().trim().min(1).max(50)).max(30).default([]),
- favorite:z.boolean().default(false),notes:text(5000),original:text(20000),addedAt:text(10),
+ favorite:z.boolean().default(false),ratingFelipe:rating,ratingSara:rating,notes:text(5000),original:text(20000),addedAt:text(10),
 });
 export const recipesSchema=z.array(recipeSchema).max(1000);
 export type Recipe=z.infer<typeof recipeSchema>;
 export function readRecipes(value:unknown):Recipe[]{const parsed=recipesSchema.safeParse(value??[]);return parsed.success?parsed.data:[];}
+
+export const raters=[['ratingFelipe','Felipe'],['ratingSara','Sara']] as const;
+export const ratingLabel=(value:number)=>String(value).replace('.',',');
 
 /** A dish saved only by name or video, to be written later. */
 export const isWritten=(r:Pick<Recipe,'ingredients'|'steps'>)=>r.ingredients.some(g=>g.items.length)&&r.steps.some(g=>g.items.length);

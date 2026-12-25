@@ -190,7 +190,7 @@ export function demoProfile():Record<string,unknown>{
   personal_me:{fullName:'Pessoa Exemplo',nationality:'Brasileira',phone:'+44 7000 000000',email:'pessoa@example.com',address:'1 Example Street, Londres',emergencyName:'Contato Exemplo',emergencyPhone:'+44 7000 000001'},
   personal_recipes:[
    {id:'demo-torta',title:'Torta salgada (exemplo)',category:'Pratos principais',links:[{url:'https://www.tiktok.com/@exemplo/video/1',title:''}]},
-   {id:'demo-pao',title:'Pão de queijo (exemplo)',summary:'Crocante por fora e macio por dentro.',category:'Lanches',servings:'20 unidades',prepMinutes:20,cookMinutes:25,oven:'180 °C, preaquecido',favorite:true,tags:['sem glúten','rápida'],
+   {id:'demo-pao',title:'Pão de queijo (exemplo)',summary:'Crocante por fora e macio por dentro.',category:'Lanches',servings:'20 unidades',prepMinutes:20,cookMinutes:25,oven:'180 °C, preaquecido',favorite:true,ratingFelipe:9,ratingSara:8.5,tags:['sem glúten','rápida'],
     ingredients:[{title:'Massa',items:[{amount:'500 g',name:'polvilho azedo'},{amount:'250 ml',name:'leite',note:'bem quente'},{amount:'2',name:'ovos'},{amount:'200 g',name:'queijo ralado',note:'meia cura ou parmesão'}]}],
     steps:[{title:'Massa',items:['Despeje o leite quente sobre o polvilho e misture.','Espere amornar e junte os ovos e o queijo. Sove até ficar lisa.']},{title:'Forno',items:['Faça bolinhas e deixe espaço entre elas na assadeira.','Asse por 25 minutos, até dourar.']}],
     tips:['Congele as bolinhas cruas e asse direto do freezer.'],links:[{url:'https://www.youtube.com/watch?v=aqz-KE-bpKQ',title:'Vídeo de exemplo'},{url:'https://www.instagram.com/reel/exemplo/',title:''}],original:'500g polvilho, leite quente, 2 ovos, queijo. mistura e assa 25min',addedAt:'2026-12-01'},
